@@ -15,7 +15,8 @@
     "clean": "pnpm -r run clean",
     "typecheck": "pnpm -r run typecheck",
     "test": "node --import tsx --test --test-reporter=spec tests/**/*.test.ts",
-    "brand:generate": "node utils/brand/generate-wordmarks.mjs"
+    "brand:generate": "node utils/brand/generate-wordmarks.mjs",
+    "bench": "node --import tsx scripts/benchmark.ts"
   },
   "keywords": [],
   "author": "",
