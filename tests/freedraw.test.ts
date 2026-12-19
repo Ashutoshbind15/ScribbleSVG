@@ -125,12 +125,48 @@ describe("freedraw elements", () => {
     const se = startResize([tick], tick.id, "se", { x: 6, y: 4 })!;
     assert.deepEqual(resizePatches(se, { x: 6, y: 4 })[0]!.patch, { points: [[0, 0], [6, 4]] });
     assert.deepEqual(resizePatches(se, { x: 9, y: 6 })[0]!.patch, { points: [[0, 0], [9, 6]] });
-    // Shrinking stops at its starting size, not at the shape minimum.
-    assert.deepEqual(resizePatches(se, { x: 0, y: 0 })[0]!.patch, { points: [[0, 0], [6, 4]] });
+    // A stroke can shrink through zero without a minimum-size jump.
+    assert.deepEqual(resizePatches(se, { x: 0, y: 0 })[0]!.patch, { points: [[0, 0], [0, 0]] });
 
     const dot = stroke([[5, 5]]);
     const nw = startResize([dot], dot.id, "nw", { x: 5, y: 5 })!;
     assert.deepEqual(resizePatches(nw, { x: 5, y: 5 })[0]!.patch, { points: [[5, 5]] });
+  });
+
+  test("flat strokes follow either side handle in both directions", () => {
+    for (const [points, handles, axis] of [
+      [[[0, 10], [100, 10]], ["n", "s"], "y"],
+      [[[10, 0], [10, 100]], ["e", "w"], "x"],
+    ] as const) {
+      const el = stroke(points.map(([x, y]) => [x, y]));
+      for (const handle of handles) {
+        const session = startResize([el], el.id, handle, { x: 0, y: 0 })!;
+        for (const delta of [-20, 20]) {
+          const point = axis === "x" ? { x: delta, y: 0 } : { x: 0, y: delta };
+          const expected = el.points.map(([x, y]) => axis === "x" ? [x + delta, y] : [x, y + delta]);
+          assert.deepEqual(resizePatches(session, point)[0]!.patch, { points: expected });
+        }
+      }
+    }
+  });
+
+  test("thin strokes and corner handles cross the opposite edge continuously", () => {
+    for (const handle of ["n", "s", "nw", "ne", "sw", "se"] as const) {
+      const el = stroke([[0, 0], [100, 0.01]]);
+      const session = startResize([el], el.id, handle, { x: 0, y: 0 })!;
+      for (const dy of [-10, 10]) {
+        const points = (resizePatches(session, { x: 0, y: dy })[0]!.patch as FreedrawElement).points;
+        assert.ok(Math.abs(points[handle.includes("n") ? 0 : 1]![1] - (handle.includes("n") ? dy : 0.01 + dy)) < 1e-9);
+      }
+    }
+    for (const handle of ["e", "w", "nw", "ne", "sw", "se"] as const) {
+      const el = stroke([[0, 0], [0.01, 100]]);
+      const session = startResize([el], el.id, handle, { x: 0, y: 0 })!;
+      for (const dx of [-10, 10]) {
+        const points = (resizePatches(session, { x: dx, y: 0 })[0]!.patch as FreedrawElement).points;
+        assert.ok(Math.abs(points[handle.includes("w") ? 0 : 1]![0] - (handle.includes("w") ? dx : 0.01 + dx)) < 1e-9);
+      }
+    }
   });
 
   test("a thin stroke doesn't block shrinking its group", () => {

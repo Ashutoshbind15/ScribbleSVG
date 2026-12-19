@@ -14,19 +14,19 @@ interface SelectionOverlayProps {
 const PADDING = 4; // extra padding around the bounding box
 const STROKE = "var(--color-primary, #3b82f6)";
 
-function pad(bounds: Bounds, by: number): Bounds {
+function pad(bounds: Bounds): Bounds {
   return {
-    x: bounds.x - by,
-    y: bounds.y - by,
-    width: bounds.width + by * 2,
-    height: bounds.height + by * 2,
+    x: bounds.x - PADDING,
+    y: bounds.y - PADDING,
+    width: bounds.width + PADDING * 2,
+    height: bounds.height + PADDING * 2,
   };
 }
 
 function DashedBox({ bounds }: { bounds: Bounds }) {
   return (
     <rect
-      {...pad(bounds, PADDING)}
+      {...pad(bounds)}
       fill="none"
       stroke={STROKE}
       strokeWidth={1.5}
