@@ -1,9 +1,11 @@
 /**
  * The pointer gesture in progress on the canvas, and its pure transitions.
- * `useCanvasInteraction` holds one `Gesture`; pointer-up ends any of them.
+ * `useCanvasInteraction` holds one `Gesture`, driven by a single pointer:
+ * its pointer-up releases it; pointercancel, lost capture or Escape abort it.
  */
 import type { Bounds, DiagramElement, Viewport } from "@scribblesvg/core";
 import { boundsFromPoints, HANDLE_CURSORS } from "./hit-test";
+import type { CanvasAction } from "./useCanvasReducer";
 
 import type { DragSession } from "./drag";
 import type { ResizeSession } from "./resize";
@@ -22,8 +24,7 @@ export type CreationType = "rectangle" | "circle" | "cylinder" | "diamond" | "ic
  */
 export type PendingEdit = { elementId: string; screenStart: Point };
 
-export type Gesture =
-  | { type: "none" }
+type ActiveGesture =
   | { type: "panning"; screenStart: Point; viewportStart: Point }
   | ({ type: "dragging"; pendingEdit: PendingEdit | null } & DragSession)
   | ({ type: "resizing" } & ResizeSession)
@@ -39,22 +40,75 @@ export type Gesture =
       screenStart: Point;
       /** Shift held at press: add to the selection on release. */
       additive: boolean;
-    }
-  /** A marquee or stroke dropped with Escape; waits for pointer-up, then does nothing. */
-  | { type: "cancelled" };
+    };
+
+/**
+ * Idle, or a gesture driven by the pointer that pressed: `pointerId` is that
+ * pointer's, and events from any other pointer leave the gesture alone.
+ */
+export type Gesture = { type: "none" } | (ActiveGesture & { pointerId: number });
 
 export const IDLE: Gesture = { type: "none" };
+
+/**
+ * How a gesture ends: `release` keeps its changes, `abort` puts back the
+ * elements and selection from before the press.
+ */
+export type GestureEnd = "release" | "abort";
+
+/** The parts of a pointer event that decide whether it ends a gesture. */
+export type PointerSignal = { type: string; pointerId: number; pointerType: string; buttons: number };
+
+/** Whether `pointerId` is the pointer driving `gesture`. */
+export function ownsPointer(gesture: Gesture, pointerId: number): boolean {
+  return gesture.type !== "none" && gesture.pointerId === pointerId;
+}
+
+/**
+ * How pointer event `e` ends `gesture`, or null if it doesn't. Only the
+ * gesture's own pointer can end it. Its pointer-up releases it. Its
+ * pointercancel or lost capture (the browser took the pointer) aborts it, as
+ * does a new press or a buttonless mouse move: either means its release never
+ * arrived. Lost capture after pointer-up finds the gesture already idle.
+ */
+export function gestureEnd(gesture: Gesture, e: PointerSignal): GestureEnd | null {
+  if (!ownsPointer(gesture, e.pointerId)) return null;
+  switch (e.type) {
+    case "pointerup":
+      return "release";
+    case "pointercancel":
+    case "lostpointercapture":
+    case "pointerdown":
+      return "abort";
+    case "pointermove":
+      return e.pointerType === "mouse" && e.buttons === 0 ? "abort" : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The action that closes the history batch `gesture` opened at its press:
+ * `END_HISTORY` on release, `CANCEL_HISTORY` on abort. Panning and the
+ * marquee change no elements and open none.
+ */
+export function closeGestureHistory(gesture: Gesture, end: GestureEnd): CanvasAction | null {
+  switch (gesture.type) {
+    case "dragging":
+    case "resizing":
+    case "creating":
+    case "drawing":
+      return { type: end === "release" ? "END_HISTORY" : "CANCEL_HISTORY" };
+    case "panning":
+    case "marqueeing":
+    case "none":
+      return null;
+  }
+}
 
 /** The marquee follows the pointer; other gestures are unchanged. */
 export function moveMarquee(gesture: Gesture, point: Point): Gesture {
   return gesture.type === "marqueeing" ? { ...gesture, currentPoint: point } : gesture;
-}
-
-/** Escape drops a marquee or a stroke in progress. Other gestures carry on. */
-export function cancelOnEscape(gesture: Gesture): Gesture {
-  return gesture.type === "marqueeing" || gesture.type === "drawing"
-    ? { type: "cancelled" }
-    : gesture;
 }
 
 export function getMarqueeBounds(gesture: Gesture): Bounds | null {
@@ -81,8 +135,9 @@ export function startCreation(
   elementType: CreationType,
   element: DiagramElement,
   point: Point,
+  pointerId: number,
 ): Extract<Gesture, { type: "creating" }> {
-  return { type: "creating", elementType, elementId: element.id, startPoint: point };
+  return { type: "creating", elementType, elementId: element.id, startPoint: point, pointerId };
 }
 
 /** Size patch for an element being click-dragged out from its start point. */
@@ -128,7 +183,6 @@ export function gestureCursor(gesture: Gesture): string | null {
     case "dragging":
       return "move";
     case "marqueeing":
-    case "cancelled":
       return "crosshair";
     case "creating":
     case "drawing":

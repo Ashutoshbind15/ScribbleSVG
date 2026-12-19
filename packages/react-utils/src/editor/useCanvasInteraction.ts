@@ -30,16 +30,19 @@ import {
 } from "./hit-test";
 import type { HandlePosition, ConnectionPointHit } from "./hit-test";
 import {
-  cancelOnEscape,
   clickEditTarget,
+  closeGestureHistory,
   creationPatch,
   gestureCursor,
+  gestureEnd,
   getMarqueeBounds,
   IDLE,
   moveMarquee,
+  ownsPointer,
   panViewport,
   startCreation,
   type Gesture,
+  type GestureEnd,
   type PendingEdit,
 } from "./gesture";
 import { startDraw, drawPatch } from "./draw";
@@ -216,7 +219,18 @@ export function useCanvasInteraction(
     }
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [gesture, setGesture] = useState<Gesture>(IDLE);
+  /**
+   * The gesture in progress. Pointer handlers read the ref, which changes as
+   * soon as a gesture starts or ends: a press and release inside one frame,
+   * or the lost capture that follows a release, can arrive before React
+   * re-renders with the new state. The state copy drives rendering.
+   */
+  const gestureRef = useRef<Gesture>(IDLE);
+  const [gesture, setGestureState] = useState<Gesture>(IDLE);
+  const setGesture = useCallback((next: Gesture) => {
+    gestureRef.current = next;
+    setGestureState(next);
+  }, []);
 
   // Select tool: whether the pointer is over something a click would pick up
   const [hoveringSelectable, setHoveringSelectable] = useState(false);
@@ -333,12 +347,33 @@ export function useCanvasInteraction(
   );
 
 
+  /**
+   * Ends the gesture in progress: closes its history batch, keeping its
+   * changes on release or rolling them back on abort, and lets go of its
+   * pointer. Returns the gesture that ended.
+   */
+  const endGesture = useCallback(
+    (end: GestureEnd): Gesture => {
+      const ended = gestureRef.current;
+      if (ended.type === "none") return ended;
+      // Idle before releasing capture, so the lost capture it fires is ignored.
+      setGesture(IDLE);
+      const history = closeGestureHistory(ended, end);
+      if (history) dispatch(history);
+      const svg = svgRef.current;
+      if (svg?.hasPointerCapture(ended.pointerId)) {
+        svg.releasePointerCapture(ended.pointerId);
+      }
+      return ended;
+    },
+    [setGesture, dispatch, svgRef],
+  );
+
+  /** Escape: drop a connector in progress and abort any pointer gesture. */
   const cancelGesture = useCallback(() => {
     cancelArrow();
-    if (gesture.type === "drawing") dispatch({ type: "CANCEL_HISTORY" });
-    // Pointer-up still ends the gesture and releases capture.
-    setGesture(cancelOnEscape);
-  }, [cancelArrow, gesture.type, dispatch]);
+    endGesture("abort");
+  }, [cancelArrow, endGesture]);
 
   const releaseHeldKeys = useCallback(() => {
     setSpaceHeld(false);
@@ -569,10 +604,28 @@ export function useCanvasInteraction(
     [editingTarget, changeEditingFontSize],
   );
 
+  /**
+   * Whether press `e` may act. A press from another pointer while a gesture
+   * is in progress (a second finger, a palm, a pen beside a touch) is
+   * ignored. A press from the gesture's own pointer means its release never
+   * arrived, so that gesture is aborted first.
+   */
+  const claimPress = useCallback(
+    (e: React.PointerEvent): boolean => {
+      const active = gestureRef.current;
+      if (active.type === "none") return true;
+      if (!gestureEnd(active, e)) return false;
+      endGesture("abort");
+      return true;
+    },
+    [endGesture],
+  );
+
   // ── Pointer down on a connection point (connector tool) ──
   const handleConnectionPointPointerDown = useCallback(
     (e: React.PointerEvent, elementId: string, point: { x: number; y: number }) => {
       if (editingTarget || !isConnectorTool(tool)) return;
+      if (!claimPress(e)) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -581,7 +634,7 @@ export function useCanvasInteraction(
         elementId,
       });
     },
-    [editingTarget, tool, handleArrowClick, getCanvasPoint],
+    [editingTarget, tool, handleArrowClick, getCanvasPoint, claimPress],
   );
 
   // ── Pointer down on a visible resize handle (rendered above the canvas hit layer) ──
@@ -590,7 +643,7 @@ export function useCanvasInteraction(
       if (editingTarget || tool !== "select") return;
 
       const svg = svgRef.current;
-      if (!svg) return;
+      if (!svg || !claimPress(e)) return;
 
       // Multi-selection: corner handles scale the whole group
       if (selectedIds.size > 1) {
@@ -599,7 +652,7 @@ export function useCanvasInteraction(
         const session = startGroupScale(elements, selectedIds, handle, getCanvasPoint(e));
         if (session) {
           dispatch({ type: "BEGIN_HISTORY" });
-          setGesture({ type: "resizing", ...session });
+          setGesture({ type: "resizing", ...session, pointerId: e.pointerId });
           svg.setPointerCapture(e.pointerId);
         }
         return;
@@ -617,7 +670,7 @@ export function useCanvasInteraction(
       const session = startResize(elements, selectedId, handle, canvasPoint);
       if (!session) return;
       dispatch({ type: "BEGIN_HISTORY" });
-      setGesture({ type: "resizing", ...session });
+      setGesture({ type: "resizing", ...session, pointerId: e.pointerId });
       svg.setPointerCapture(e.pointerId);
     },
     [
@@ -627,6 +680,9 @@ export function useCanvasInteraction(
       elements,
       svgRef,
       getCanvasPoint,
+      claimPress,
+      dispatch,
+      setGesture,
     ],
   );
 
@@ -648,17 +704,17 @@ export function useCanvasInteraction(
       dispatch({ type: "PLACE_ELEMENT", element, select });
       svg.setPointerCapture(e.pointerId);
     },
-    [dispatch],
+    [dispatch, setGesture],
   );
 
   const startSelectionResize = useCallback(
-    (handle: HandlePosition, point: Point) => {
+    (handle: HandlePosition, point: Point, pointerId: number) => {
       const session = selectedIds.size > 1
         ? startGroupScale(elements, selectedIds, handle, point)
         : startResize(elements, [...selectedIds][0], handle, point);
       if (!session) return null;
       dispatch({ type: "BEGIN_HISTORY" });
-      return { type: "resizing" as const, ...session };
+      return { type: "resizing" as const, ...session, pointerId };
     },
     [elements, selectedIds, dispatch],
   );
@@ -678,7 +734,8 @@ export function useCanvasInteraction(
 
       // A group that can't scale falls through to a normal press
       const handle = hitTestSelectionHandle(point, targets, selectedIds, viewport.zoom);
-      const resizing = handle !== null ? startSelectionResize(handle, point) : null;
+      const { pointerId } = e;
+      const resizing = handle !== null ? startSelectionResize(handle, point, pointerId) : null;
       const hitElement = resizing
         ? null
         : hitTestSelection(point, targets, viewport.zoom, selectedIds);
@@ -708,12 +765,22 @@ export function useCanvasInteraction(
           };
         }
         dispatch({ type: "BEGIN_HISTORY" });
-        beginGesture({ type: "dragging", pendingEdit, ...startDrag(elements, alreadySelected ? Array.from(selectedIds) : hitGroup, point) });
+        beginGesture({
+          type: "dragging",
+          pendingEdit,
+          pointerId,
+          ...startDrag(elements, alreadySelected ? Array.from(selectedIds) : hitGroup, point),
+        });
       } else if (!e.shiftKey && hitTestGroupSelection(point, targets, selectedIds)) {
         // Empty space inside a multi-selection's group box drags the group
         e.stopPropagation();
         dispatch({ type: "BEGIN_HISTORY" });
-        beginGesture({ type: "dragging", pendingEdit: null, ...startDrag(elements, Array.from(selectedIds), point) });
+        beginGesture({
+          type: "dragging",
+          pendingEdit: null,
+          pointerId,
+          ...startDrag(elements, Array.from(selectedIds), point),
+        });
       } else {
         // Empty canvas → box selection (click without drag clears)
         e.preventDefault();
@@ -723,17 +790,18 @@ export function useCanvasInteraction(
           currentPoint: point,
           screenStart: { x: e.clientX, y: e.clientY },
           additive: e.shiftKey,
+          pointerId,
         });
       }
     },
-    [selectedIds, viewport.zoom, editingTarget, dispatch, elements, startSelectionResize],
+    [selectedIds, viewport.zoom, editingTarget, dispatch, elements, startSelectionResize, setGesture],
   );
 
   // ── Pointer down on SVG ──
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const svg = svgRef.current;
-      if (!svg) return;
+      if (!svg || !claimPress(e)) return;
 
       // A press outside the inline editor (its own presses don't reach here)
       // commits the edit and still acts as a normal click.
@@ -754,6 +822,7 @@ export function useCanvasInteraction(
           type: "panning",
           screenStart: { x: e.clientX, y: e.clientY },
           viewportStart: { x: viewport.x, y: viewport.y },
+          pointerId: e.pointerId,
         });
         svg.setPointerCapture(e.pointerId);
         return;
@@ -783,7 +852,7 @@ export function useCanvasInteraction(
         case "cylinder":
         case "diamond": {
           const element = createShapeElement(tool, canvasPoint, crypto.randomUUID(), generateSeed());
-          beginCreation(e, svg, startCreation(tool, element, canvasPoint), element);
+          beginCreation(e, svg, startCreation(tool, element, canvasPoint, e.pointerId), element);
           break;
         }
 
@@ -796,14 +865,14 @@ export function useCanvasInteraction(
               crypto.randomUUID(),
               generateSeed(),
             );
-            beginCreation(e, svg, startCreation("icon", element, canvasPoint), element);
+            beginCreation(e, svg, startCreation("icon", element, canvasPoint, e.pointerId), element);
           }
           break;
 
         case "pencil": {
           const element = createFreedrawElement(canvasPoint, crypto.randomUUID(), generateSeed());
           const session = startDraw(element, viewport.zoom, pencilSmoothing);
-          beginCreation(e, svg, { type: "drawing", ...session }, element, false);
+          beginCreation(e, svg, { type: "drawing", ...session, pointerId: e.pointerId }, element, false);
           break;
         }
 
@@ -814,6 +883,8 @@ export function useCanvasInteraction(
     },
     [
       svgRef,
+      claimPress,
+      setGesture,
       snapThreshold,
       getCanvasPoint,
       spaceHeld,
@@ -870,6 +941,14 @@ export function useCanvasInteraction(
   // ── Pointer move on SVG: continue the active gesture, or update hover feedback ──
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      const gesture = gestureRef.current;
+      if (gesture.type !== "none") {
+        if (!ownsPointer(gesture, e.pointerId)) return;
+        if (gestureEnd(gesture, e)) {
+          endGesture("abort");
+          return;
+        }
+      }
       const canvasPoint = getCanvasPoint(e);
 
       switch (gesture.type) {
@@ -905,10 +984,7 @@ export function useCanvasInteraction(
           break;
 
         case "marqueeing":
-          setGesture((current) => moveMarquee(current, canvasPoint));
-          break;
-
-        case "cancelled":
+          setGesture(moveMarquee(gesture, canvasPoint));
           break;
 
         case "none":
@@ -931,7 +1007,8 @@ export function useCanvasInteraction(
     },
     [
       getCanvasPoint,
-      gesture,
+      endGesture,
+      setGesture,
       snapThreshold,
       viewport,
       dispatch,
@@ -943,37 +1020,20 @@ export function useCanvasInteraction(
     ],
   );
 
-  // ── Pointer up on SVG: end the active gesture ──
+  // ── Pointer up on SVG: release the active gesture ──
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
-      const svg = svgRef.current;
-      if (!svg || gesture.type === "none") return;
-
-      setGesture(IDLE);
-      svg.releasePointerCapture(e.pointerId);
+      if (gestureEnd(gestureRef.current, e) !== "release") return;
+      const gesture = endGesture("release");
 
       switch (gesture.type) {
-        case "panning":
-        case "cancelled":
-          break;
-
         case "dragging": {
-          dispatch({ type: "END_HISTORY" });
           // A click (no real drag) on the sole selection opens its text editor
           const editId = clickEditTarget(gesture, { x: e.clientX, y: e.clientY });
           const element = editId && elements.find((el) => el.id === editId);
           if (element) openTextEditor(element);
           break;
         }
-
-        case "resizing":
-          dispatch({ type: "END_HISTORY" });
-          break;
-
-        case "creating":
-        case "drawing":
-          dispatch({ type: "END_HISTORY" });
-          break;
 
         case "marqueeing": {
           const result = resolveMarqueeSelection({
@@ -994,15 +1054,20 @@ export function useCanvasInteraction(
         }
       }
     },
-    [
-      svgRef,
-      gesture,
-      dispatch,
-      elements,
-      selectedIds,
-      getCanvasPoint,
-      openTextEditor,
-    ],
+    [endGesture, dispatch, elements, selectedIds, getCanvasPoint, openTextEditor],
+  );
+
+  /**
+   * pointercancel or lostpointercapture: the browser took the gesture's
+   * pointer (a system gesture, palm rejection, a dialog, switching windows),
+   * so the gesture is rolled back. Lost capture after a release, or from
+   * another pointer, finds nothing to end.
+   */
+  const handlePointerCancel = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (gestureEnd(gestureRef.current, e)) endGesture("abort");
+    },
+    [endGesture],
   );
 
   // ── Cursor ──
@@ -1019,6 +1084,7 @@ export function useCanvasInteraction(
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handlePointerCancel,
     handleDoubleClick,
     handleResizeHandlePointerDown,
     handleConnectionPointPointerDown,

@@ -24,7 +24,6 @@ import {
   canvasReducer,
   type CanvasState,
 } from "../packages/react-utils/src/editor/useCanvasReducer.ts";
-import { cancelOnEscape } from "../packages/react-utils/src/editor/gesture.ts";
 import { drawPatch, startDraw } from "../packages/react-utils/src/editor/draw.ts";
 
 function stroke(points: FreedrawElement["points"], id = "stroke"): FreedrawElement {
@@ -181,8 +180,5 @@ describe("pencil", () => {
     assert.deepEqual(state.document.elements, [shape]);
     assert.deepEqual([...state.selectedIds], ["r"]);
     assert.equal(state.past.length, 0);
-
-    const drawing = { type: "drawing", ...startDraw(stroke([[0, 0]], "s"), 1, true) } as const;
-    assert.deepEqual(cancelOnEscape(drawing), { type: "cancelled" });
   });
 });
