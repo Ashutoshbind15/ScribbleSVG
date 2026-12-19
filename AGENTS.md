@@ -22,6 +22,8 @@ pannable canvas.
 - `docs/`: the Fumadocs site. Pages are `docs/content/docs/*.mdx`, including
   `changelog.mdx`.
 - `tests/`: `node:test` unit tests for the pure modules.
+- `benchmarks/`: a 300-element diagram and `pnpm bench`, which times load,
+  render, hit testing and gestures on it (see `benchmarks/README.md`).
 
 ## Always
 
