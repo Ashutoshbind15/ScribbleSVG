@@ -193,6 +193,7 @@ export function useCanvasInteraction(
   const { document: doc, selectedIds, tool, activeIconId, pencilSmoothing, size: canvasSize } = state;
   const elements = doc.elements;
   const viewport = doc.viewport;
+  const snapThreshold = HANDLE_SIZE / viewport.zoom;
 
   // Sub-hooks
   const {
@@ -203,7 +204,7 @@ export function useCanvasInteraction(
     updatePreview,
     cancelArrow,
     setShiftSnap,
-  } = useArrowCreation(elements, dispatch, HANDLE_SIZE / viewport.zoom);
+  } = useArrowCreation(elements, dispatch, snapThreshold);
 
   // Hovered connection point while a connector tool is active
   const [hoveredConnectionPoint, setHoveredConnectionPoint] =
@@ -763,7 +764,7 @@ export function useCanvasInteraction(
       switch (tool) {
         case "arrow":
         case "line":
-          handleArrowClick(tool, canvasPoint, HANDLE_SIZE / viewport.zoom, e.shiftKey);
+          handleArrowClick(tool, canvasPoint, snapThreshold, e.shiftKey);
           break;
 
         case "text": {
@@ -814,6 +815,7 @@ export function useCanvasInteraction(
     },
     [
       svgRef,
+      snapThreshold,
       getCanvasPoint,
       spaceHeld,
       viewport,
@@ -918,12 +920,11 @@ export function useCanvasInteraction(
             );
           } else if (isConnectorTool(tool)) {
             // Track the hovered connection point and preview the snap
-            const snapThreshold = HANDLE_SIZE / viewport.zoom;
             setHoveredConnectionPoint(
               hitTestConnectionPoint(canvasPoint, elements, snapThreshold),
             );
             if (arrowStart) {
-              updatePreview(tool, canvasPoint, snapThreshold, e.shiftKey);
+              updatePreview(tool, canvasPoint, undefined, e.shiftKey);
             }
           }
           break;
@@ -932,6 +933,7 @@ export function useCanvasInteraction(
     [
       getCanvasPoint,
       gesture,
+      snapThreshold,
       viewport,
       dispatch,
       tool,
