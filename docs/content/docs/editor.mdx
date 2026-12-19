@@ -3,7 +3,7 @@ title: DiagramCanvas
 description: Interactive scribble diagram editor for React
 ---
 
-`DiagramCanvas` is the interactive editor: pan, zoom, shapes, arrows/lines, resize, and text. Hold **Shift** while drawing an arrow or line to snap to 22.5° steps. The **pencil** draws freehand strokes and stays active between strokes. While it's active, a toggle beside it switches smoothing on or off: smoothing evens out hand wobble but keeps deliberate corners sharp, so detailed drawings keep their shape. Smoothing starts on each time the editor mounts. Press **Escape** mid-stroke to drop the stroke. Standalone text selection and resize follow live glyph metrics so bounds stay tight after font-size changes. Import the bundled CSS once in your CMS or admin app.
+`DiagramCanvas` is the interactive editor: pan, zoom, shapes, arrows/lines, resize, and text. Hold **Shift** while drawing an arrow or line to snap to 22.5° steps. The **pencil** draws freehand strokes and stays active between strokes. While it's active, a toggle beside it switches smoothing on or off: smoothing evens out hand wobble but keeps deliberate corners sharp, so detailed drawings keep their shape. Smoothing starts on each time the editor mounts. Standalone text selection and resize follow live glyph metrics so bounds stay tight after font-size changes. Import the bundled CSS once in your CMS or admin app.
 
 ```tsx
 import "@scribblesvg/react-utils/editor.css";
@@ -81,6 +81,15 @@ Pass `fitOnLoad` to frame the initial document when the editor mounts, instead o
 `fitViewport(bounds, size, { padding })` is exported from `@scribblesvg/react-utils/editor` if you want to compute a fitted viewport yourself, for example with `getContentBounds` from `@scribblesvg/core`. The zoom limits are exported as `MIN_ZOOM` and `MAX_ZOOM`.
 
 The viewport (pan and zoom) is saved in the document and reported through `onChange`, but it is not part of undo history.
+
+## Gestures
+
+Each drag, resize, group scale, shape or icon drag-out, pencil stroke, marquee and pan follows the one pointer that started it:
+
+- Other pointers can't touch it. A second finger, a resting palm or a pen beside a touch is ignored until the gesture ends, so it can't bend a stroke or drop a drag.
+- **Escape** cancels the gesture in progress, whatever it is. The elements and selection go back to how they were at the press, and no undo step is left. A pan stops where it is, since the viewport isn't in history. Escape also drops an arrow or line whose first point is placed.
+- When the browser takes the pointer away (`pointercancel` or lost pointer capture: a system gesture, palm rejection, a dialog, switching windows), the gesture is cancelled the same way.
+- If a release never arrives, the next press from the same pointer, or a mouse move with no button held, cancels the gesture.
 
 ## Keyboard and focus
 
@@ -163,10 +172,12 @@ the pure helpers exported from `@scribblesvg/react-utils/editor`:
 - `startResize(elements, id, handle, point)` and `startGroupScale(elements, ids, handle, point)` return a `ResizeSession`, or `null` when the target is unavailable.
 - `resizePatches(session, point, freeAspect, measureText)` computes size patches; `freeAspect` defaults to false. The optional fourth argument measures text with your host's font; the default uses core text metrics.
 
-Store a drag session in `{ type: "dragging", ...session, pendingEdit: null }`
-or a resize session in `{ type: "resizing", ...session }`. Dispatch
-`BEGIN_HISTORY` on start, `UPDATE_ELEMENTS` with the patches and
-`reanchor: true` on moves, and `END_HISTORY` on release. Bound connectors
+Store a drag session in `{ type: "dragging", ...session, pendingEdit: null, pointerId }`
+or a resize session in `{ type: "resizing", ...session, pointerId }`, where
+`pointerId` is the pressing event's. Dispatch `BEGIN_HISTORY` on start,
+`UPDATE_ELEMENTS` with the patches and `reanchor: true` on moves from that
+pointer, `END_HISTORY` on its release, and `CANCEL_HISTORY` on Escape,
+`pointercancel` or lost pointer capture. Bound connectors
 are re-anchored in the same reducer transition; release needs no extra
 endpoint updates. The exported `Gesture`, `DragSession` and `ResizeSession`
 types describe the stored data; `isDragging` and `isResizing` are replaced by
