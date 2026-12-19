@@ -4,6 +4,7 @@ import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
 import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
 import type { DiagramIcon } from "@scribblesvg/react-utils/icons";
 import "@scribblesvg/react-utils/editor.css";
+import { buildLargeDiagram } from "../../../benchmarks/large-diagram";
 import "./styles.css";
 
 /** Demo geometry icons for examples. */
@@ -34,8 +35,14 @@ const requestSampleImage = async () => ({
   alt: "Mountains at sunset",
 });
 
+/** `?fixture=large-diagram` opens the 300-element benchmark diagram. */
+const loadLargeDiagram =
+  new URLSearchParams(window.location.search).get("fixture") === "large-diagram";
+
 const App = () => {
-  const [document, setDocument] = useState<DiagramDocument>(EMPTY_DOCUMENT);
+  const [document, setDocument] = useState<DiagramDocument>(() =>
+    loadLargeDiagram ? buildLargeDiagram() : EMPTY_DOCUMENT,
+  );
 
   return (
     <div className="playground">
@@ -45,6 +52,7 @@ const App = () => {
           <h2>Editor</h2>
           <DiagramCanvas
             initialDocument={document}
+            fitOnLoad={loadLargeDiagram}
             onChange={setDocument}
             icons={PLAYGROUND_ICONS}
             onRequestImage={requestSampleImage}
