@@ -337,14 +337,16 @@ export interface HandleInfo {
 }
 
 /**
- * Get the 8 resize handles for a bounding box.
+ * Get the resize handles for a bounding box: all 8, except that a box with
+ * no width or no height (a straight stroke, a dot) leaves out every handle
+ * that would resize that empty side.
  */
 export function getResizeHandles(bounds: Bounds): HandleInfo[] {
   const { x, y, width, height } = bounds;
   const mx = x + width / 2;
   const my = y + height / 2;
 
-  return [
+  const handles: HandleInfo[] = [
     { position: "nw", x, y },
     { position: "n", x: mx, y },
     { position: "ne", x: x + width, y },
@@ -354,6 +356,11 @@ export function getResizeHandles(bounds: Bounds): HandleInfo[] {
     { position: "sw", x, y: y + height },
     { position: "w", x, y: my },
   ];
+  return handles.filter(
+    ({ position }) =>
+      (width !== 0 || !/[ew]/.test(position)) &&
+      (height !== 0 || !/[ns]/.test(position)),
+  );
 }
 
 /** Cursor shown over (and while dragging) each resize handle. */
