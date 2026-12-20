@@ -356,11 +356,15 @@ export function getResizeHandles(bounds: Bounds): HandleInfo[] {
     { position: "sw", x, y: y + height },
     { position: "w", x, y: my },
   ];
-  return handles.filter(
-    ({ position }) =>
-      (width !== 0 || !/[ew]/.test(position)) &&
-      (height !== 0 || !/[ns]/.test(position)),
-  );
+
+  if (width === 0 && height === 0) return [];
+  if (width === 0) {
+    return handles.filter((h) => h.position === "n" || h.position === "s");
+  }
+  if (height === 0) {
+    return handles.filter((h) => h.position === "e" || h.position === "w");
+  }
+  return handles;
 }
 
 /** Cursor shown over (and while dragging) each resize handle. */
