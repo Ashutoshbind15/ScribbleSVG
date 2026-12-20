@@ -10,8 +10,12 @@ import {
 } from "@scribblesvg/core";
 import { getStrokePathData } from "../packages/core/freedraw.ts";
 import {
+  getResizeHandleBounds,
+  getResizeHandles,
   hitTestMarquee,
+  hitTestResizeHandle,
   hitTestSelection,
+  type HandleInfo,
 } from "../packages/react-utils/src/editor/hit-test.ts";
 import { translateElement } from "../packages/react-utils/src/editor/clipboard.ts";
 import {
@@ -118,6 +122,49 @@ describe("freedraw elements", () => {
     const flat = stroke([[0, 10], [100, 10]]);
     const resize = startResize([flat], flat.id, "e", { x: 100, y: 10 })!;
     assert.deepEqual(resizePatches(resize, { x: 200, y: 10 })[0]!.patch, { points: [[0, 10], [200, 10]] });
+  });
+
+  const flatStrokes: { name: string; points: FreedrawElement["points"]; handles: HandleInfo[] }[] = [
+    {
+      name: "a horizontal stroke has handles only at its ends",
+      points: [[0, 10], [100, 10]],
+      handles: [{ position: "e", x: 100, y: 10 }, { position: "w", x: 0, y: 10 }],
+    },
+    {
+      name: "a vertical stroke has handles only at its ends",
+      points: [[10, 0], [10, 100]],
+      handles: [{ position: "n", x: 10, y: 0 }, { position: "s", x: 10, y: 100 }],
+    },
+    {
+      name: "a dot has no resize handles",
+      points: [[5, 5]],
+      handles: [],
+    },
+  ];
+  for (const { name, points, handles } of flatStrokes) {
+    test(name, () => {
+      assert.deepEqual(getResizeHandles(getElementBounds(stroke(points))), handles);
+    });
+  }
+
+  test("a nearly horizontal stroke leaves its middle free to drag until zoomed in", () => {
+    const line = stroke([[0, 0], [200, 5]]);
+    const middle = { x: 100, y: 0 };
+    assert.equal(hitTestResizeHandle(middle, getResizeHandleBounds(line, 5), 5), null);
+    assert.equal(hitTestResizeHandle(middle, getResizeHandleBounds(line, 2.5), 2.5), "n");
+  });
+
+  test("a nearly vertical stroke keeps its end handles centred", () => {
+    const line = stroke([[10, 0], [18, 200]]);
+    assert.deepEqual(getResizeHandles(getResizeHandleBounds(line, 5)), [
+      { position: "n", x: 14, y: 0 },
+      { position: "s", x: 14, y: 200 },
+    ]);
+  });
+
+  test("a stroke smaller than a handle in both directions has no handles", () => {
+    const tick = stroke([[0, 0], [6, 4]]);
+    assert.deepEqual(getResizeHandles(getResizeHandleBounds(tick, 5)), []);
   });
 
   test("a stroke smaller than the shape minimum doesn't jump when resized", () => {

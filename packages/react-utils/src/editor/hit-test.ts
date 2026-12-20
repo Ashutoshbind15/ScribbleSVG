@@ -336,15 +336,34 @@ export interface HandleInfo {
   y: number;
 }
 
+/** For handle placement only, collapse stroke dimensions smaller than one handle to their midpoint. */
+export function getResizeHandleBounds(element: DiagramElement, handleSize: number): Bounds {
+  const bounds = getElementBounds(element);
+  if (element.type !== "freedraw") return bounds;
+
+  const diameter = handleSize * 2;
+  if (bounds.width < diameter) {
+    bounds.x += bounds.width / 2;
+    bounds.width = 0;
+  }
+  if (bounds.height < diameter) {
+    bounds.y += bounds.height / 2;
+    bounds.height = 0;
+  }
+  return bounds;
+}
+
 /**
- * Get the 8 resize handles for a bounding box.
+ * Get the resize handles for a bounding box: all 8, except that a box with
+ * no width or no height (a straight stroke, a dot) leaves out every handle
+ * that would resize that empty side.
  */
 export function getResizeHandles(bounds: Bounds): HandleInfo[] {
   const { x, y, width, height } = bounds;
   const mx = x + width / 2;
   const my = y + height / 2;
 
-  return [
+  const handles: HandleInfo[] = [
     { position: "nw", x, y },
     { position: "n", x: mx, y },
     { position: "ne", x: x + width, y },
@@ -354,6 +373,15 @@ export function getResizeHandles(bounds: Bounds): HandleInfo[] {
     { position: "sw", x, y: y + height },
     { position: "w", x, y: my },
   ];
+
+  if (width === 0 && height === 0) return [];
+  if (width === 0) {
+    return handles.filter((h) => h.position === "n" || h.position === "s");
+  }
+  if (height === 0) {
+    return handles.filter((h) => h.position === "e" || h.position === "w");
+  }
+  return handles;
 }
 
 /** Cursor shown over (and while dragging) each resize handle. */

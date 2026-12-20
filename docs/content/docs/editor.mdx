@@ -82,6 +82,12 @@ Pass `fitOnLoad` to frame the initial document when the editor mounts, instead o
 
 The viewport (pan and zoom) is saved in the document and reported through `onChange`, but it is not part of undo history.
 
+## Resizing pencil strokes
+
+When a pencil stroke's width or height on screen is smaller than a resize handle, only the two end handles appear. Drag an end to stretch the stroke or the middle to move it. If both dimensions are smaller than a handle, you can still move the stroke.
+
+Zoom in to reveal more handles. Perfectly horizontal or vertical strokes can only stretch along their length. Dots have no resize handles.
+
 ## Keyboard and focus
 
 Shortcuts (undo/redo, copy/cut/paste, Delete, group/ungroup, Space-pan, Shift-snap, text size, zoom, Escape, `?` for the shortcuts panel) only reach the editor while focus is inside it. Keys typed elsewhere on your page, such as in a form field or in a second editor, never change the diagram.

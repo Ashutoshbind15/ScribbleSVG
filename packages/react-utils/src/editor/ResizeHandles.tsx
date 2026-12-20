@@ -1,11 +1,10 @@
 import { useMemo } from "react";
 import {
-  getElementBounds,
   isConnector,
   type Bounds,
   type DiagramElement,
 } from "@scribblesvg/core";
-import { getResizeHandles, HANDLE_CURSORS } from "./hit-test";
+import { getResizeHandleBounds, getResizeHandles, HANDLE_CURSORS } from "./hit-test";
 import type { HandlePosition } from "./hit-test";
 
 interface ResizeHandlesProps {
@@ -32,8 +31,8 @@ export function ResizeHandles({
   onHandlePointerDown,
 }: ResizeHandlesProps) {
   const bounds = useMemo(
-    () => explicitBounds ?? (element ? getElementBounds(element) : null),
-    [explicitBounds, element],
+    () => explicitBounds ?? (element ? getResizeHandleBounds(element, handleSize) : null),
+    [explicitBounds, element, handleSize],
   );
   const handles = useMemo(
     () =>

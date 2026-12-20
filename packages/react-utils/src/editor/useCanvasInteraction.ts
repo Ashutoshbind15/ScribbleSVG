@@ -21,6 +21,7 @@ import { screenToCanvas } from "./coordinate-utils";
 import {
   CORNER_HANDLES,
   getGroupSelectionBounds,
+  getResizeHandleBounds,
   hitTestGroupSelection,
   hitTestSelection,
   hitTestTextTarget,
@@ -68,7 +69,7 @@ const DEFAULT_CYLINDER_SIZE = { width: 100, height: 120 };
 const DEFAULT_DIAMOND_SIZE = { width: 120, height: 120 };
 const DEFAULT_ICON_SIZE = { width: 150, height: 80 };
 
-/** Handle half-size in canvas-space pixels */
+/** Handle half-size in screen pixels */
 const HANDLE_SIZE = 5;
 
 /** Current value of the inline editor's textarea (state lags keystrokes). */
@@ -165,7 +166,7 @@ function hitTestSelectionHandle(
   const selected = elements.find((el) => el.id === selectedId);
   const hasBoxHandles = selected && !isConnector(selected) && selected.type !== "text";
   return hasBoxHandles
-    ? hitTestResizeHandle(point, getElementBounds(selected), handleSize)
+    ? hitTestResizeHandle(point, getResizeHandleBounds(selected, handleSize), handleSize)
     : null;
 }
 
