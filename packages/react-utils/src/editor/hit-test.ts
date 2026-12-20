@@ -336,6 +336,23 @@ export interface HandleInfo {
   y: number;
 }
 
+/** For handle placement only, collapse stroke dimensions smaller than one handle to their midpoint. */
+export function getResizeHandleBounds(element: DiagramElement, handleSize: number): Bounds {
+  const bounds = getElementBounds(element);
+  if (element.type !== "freedraw") return bounds;
+
+  const diameter = handleSize * 2;
+  if (bounds.width < diameter) {
+    bounds.x += bounds.width / 2;
+    bounds.width = 0;
+  }
+  if (bounds.height < diameter) {
+    bounds.y += bounds.height / 2;
+    bounds.height = 0;
+  }
+  return bounds;
+}
+
 /**
  * Get the resize handles for a bounding box: all 8, except that a box with
  * no width or no height (a straight stroke, a dot) leaves out every handle

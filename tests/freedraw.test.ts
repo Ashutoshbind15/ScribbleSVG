@@ -10,8 +10,10 @@ import {
 } from "@scribblesvg/core";
 import { getStrokePathData } from "../packages/core/freedraw.ts";
 import {
+  getResizeHandleBounds,
   getResizeHandles,
   hitTestMarquee,
+  hitTestResizeHandle,
   hitTestSelection,
   type HandleInfo,
 } from "../packages/react-utils/src/editor/hit-test.ts";
@@ -144,6 +146,26 @@ describe("freedraw elements", () => {
       assert.deepEqual(getResizeHandles(getElementBounds(stroke(points))), handles);
     });
   }
+
+  test("a nearly horizontal stroke leaves its middle free to drag until zoomed in", () => {
+    const line = stroke([[0, 0], [200, 5]]);
+    const middle = { x: 100, y: 0 };
+    assert.equal(hitTestResizeHandle(middle, getResizeHandleBounds(line, 5), 5), null);
+    assert.equal(hitTestResizeHandle(middle, getResizeHandleBounds(line, 2.5), 2.5), "n");
+  });
+
+  test("a nearly vertical stroke keeps its end handles centred", () => {
+    const line = stroke([[10, 0], [18, 200]]);
+    assert.deepEqual(getResizeHandles(getResizeHandleBounds(line, 5)), [
+      { position: "n", x: 14, y: 0 },
+      { position: "s", x: 14, y: 200 },
+    ]);
+  });
+
+  test("a stroke smaller than a handle in both directions has no handles", () => {
+    const tick = stroke([[0, 0], [6, 4]]);
+    assert.deepEqual(getResizeHandles(getResizeHandleBounds(tick, 5)), []);
+  });
 
   test("a stroke smaller than the shape minimum doesn't jump when resized", () => {
     const tick = stroke([[0, 0], [6, 4]]);
