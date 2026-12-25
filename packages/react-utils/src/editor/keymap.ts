@@ -22,7 +22,6 @@ export type Command =
   | { type: "redo" }
   | { type: "copy" }
   | { type: "cut" }
-  | { type: "paste" }
   | { type: "delete" }
   | { type: "group" }
   | { type: "ungroup" }
@@ -45,14 +44,13 @@ export type Command =
 
 /**
  * "ifHandled": only when the command did something, so Ctrl+C with nothing
- * selected still copies page text.
+ * selected, or Ctrl+C/X without the Clipboard API, keeps the browser default.
  */
 const PREVENT_DEFAULT: Record<Command["type"], boolean | "ifHandled"> = {
   undo: true,
   redo: true,
   copy: "ifHandled",
-  cut: true,
-  paste: true,
+  cut: "ifHandled",
   delete: true,
   group: "ifHandled",
   ungroup: "ifHandled",
@@ -85,7 +83,7 @@ interface ShortcutDef {
     keys: (isApple: boolean) => string[];
     altKeys?: (isApple: boolean) => string[] | undefined;
   };
-  /** Key binding; omitted for display-only rows (pointer gestures). */
+  /** Key binding; omitted for display-only rows (pointer gestures, paste). */
   resolve?: (event: KeyEventLike, ctx: ShortcutContext) => Command | null;
 }
 
@@ -197,7 +195,9 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   {
     id: "paste",
     help: { label: "Paste", keys: (a) => [modLabel(a), "V"] },
-    resolve: modLetter("v", { type: "paste" }),
+    // No key binding: paste runs on the native paste event, which reads the
+    // clipboard without a permission prompt. Preventing the key's default
+    // would suppress that event.
   },
   {
     id: "group",
