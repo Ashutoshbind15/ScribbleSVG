@@ -13,6 +13,10 @@ Package versions in this monorepo (see each package’s `package.json` for the s
 
 ## Unreleased
 
+Fixes:
+
+- `DiagramCanvas` no longer calls `onChange` again when it gets a new `onChange` function. An inline `onChange` that updates parent state used to fire on every parent render, and could loop. It still fires once on mount with the initial document, then on every document change.
+
 Freehand pencil:
 
 - New **pencil** tool in the editor toolbar. Each press-drag draws one stroke, and the tool stays active between strokes. Like dragging out a shape, the stroke is in the document from the press and `onChange` fires as it grows; it is one undo step.
