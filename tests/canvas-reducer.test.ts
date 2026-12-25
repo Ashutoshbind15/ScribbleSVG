@@ -228,6 +228,18 @@ test("placement without select clears the selection and keeps the tool", () => {
   assert.deepEqual(state.selectedIds, initial.selectedIds);
 });
 
+test("deleting elements that are already gone changes nothing", () => {
+  const initial = stateWith({ selectedIds: new Set([rect.id]) });
+  const deleted = canvasReducer(initial, { type: "DELETE_ELEMENTS", ids: [rect.id] });
+  assert.equal(deleted.document.elements.length, 0);
+  assert.equal(deleted.past.length, 1);
+  assert.equal(canvasReducer(deleted, { type: "DELETE_ELEMENTS", ids: [rect.id] }), deleted);
+  assert.deepEqual(
+    canvasReducer(deleted, { type: "UNDO" }).document.elements,
+    initial.document.elements,
+  );
+});
+
 test("bulk movement reanchors current bound endpoints in one history group", () => {
   const arrow = { type: "arrow" as const, id: "a", seed: 1, startX: 2000, startY: 500, endX: 3000, endY: 500, startBinding: "r" };
   const free = { ...arrow, id: "free", startBinding: undefined };
