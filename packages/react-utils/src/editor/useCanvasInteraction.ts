@@ -59,6 +59,7 @@ import {
   nextPaste,
   parseClipboard,
   serializeClipboard,
+  type ClipboardWriteAction,
   type PasteRun,
 } from "./clipboard";
 import { expandToGroups, isWholeGroupSelected } from "./groups";
@@ -205,6 +206,7 @@ export function useCanvasInteraction(
   dispatch: React.Dispatch<CanvasAction>,
   svgRef: React.RefObject<SVGSVGElement | null>,
   icons?: DiagramIcon[],
+  onClipboardWrite?: (action: ClipboardWriteAction, written: boolean) => void,
 ) {
   const { document: doc, selectedIds, tool, activeIconId, pencilSmoothing, size: canvasSize } = state;
   const elements = doc.elements;
@@ -233,8 +235,6 @@ export function useCanvasInteraction(
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [gesture, setGesture] = useState<Gesture>(IDLE);
-  const gestureRef = useRef(gesture);
-  gestureRef.current = gesture;
 
   // Select tool: whether the pointer is over something a click would pick up
   const [hoveringSelectable, setHoveringSelectable] = useState(false);
@@ -267,56 +267,43 @@ export function useCanvasInteraction(
   // ── Clipboard ──
   const lastPasteRef = useRef<PasteRun | null>(null);
 
+  const onClipboardWriteRef = useRef(onClipboardWrite);
+  onClipboardWriteRef.current = onClipboardWrite;
+
   /**
-   * Starts writing the selection to the system clipboard, or returns null
-   * with nothing to copy or no Clipboard API. Resolves to whether the write
-   * succeeded: the browser may refuse it (no permission, page not focused),
-   * and then nothing is copied.
+   * Starts writing the selection to the system clipboard and reports how the
+   * write went to `onClipboardWrite`: the browser may refuse it (no
+   * permission, page not focused). Returns false, writing nothing, with
+   * nothing selected or no Clipboard API.
    */
-  const writeSelection = useCallback((): Promise<boolean> | null => {
-    const clipboard = getSystemClipboard();
-    const copied = collectCopyElements(elements, selectedIds);
-    if (!clipboard?.writeText || copied.length === 0) return null;
-    return clipboard.writeText(serializeClipboard(copied)).then(
-      () => {
-        lastPasteRef.current = null;
-        return true;
-      },
-      () => false,
-    );
-  }, [elements, selectedIds]);
+  const writeSelection = useCallback(
+    (action: ClipboardWriteAction): boolean => {
+      const clipboard = getSystemClipboard();
+      const copied = collectCopyElements(elements, selectedIds);
+      if (!clipboard?.writeText || copied.length === 0) return false;
+      void clipboard.writeText(serializeClipboard(copied)).then(
+        () => {
+          lastPasteRef.current = null;
+          onClipboardWriteRef.current?.(action, true);
+        },
+        () => onClipboardWriteRef.current?.(action, false),
+      );
+      return true;
+    },
+    [elements, selectedIds],
+  );
 
   /** Copies the selection to the system clipboard. Returns whether it started a write. */
-  const handleCopy = useCallback(() => writeSelection() !== null, [writeSelection]);
-
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const cutPendingRef = useRef(false);
+  const handleCopy = useCallback(() => writeSelection("copy"), [writeSelection]);
 
   /**
-   * Copies the selection, then deletes it once the write succeeds, unless
-   * the document changed or a gesture or edit started in the meantime.
-   * Returns whether a cut is in flight; further cuts wait for it to settle.
+   * Starts copying the selection and deletes it right away, without waiting
+   * for the write; Undo restores it if the write is refused. Returns whether
+   * it did anything.
    */
   const handleCut = useCallback((): boolean => {
-    if (cutPendingRef.current) return true;
-    const write = writeSelection();
-    if (!write) return false;
-    cutPendingRef.current = true;
-    const ids = deletionIds(elements, selectedIds);
-    void write.then((written) => {
-      cutPendingRef.current = false;
-      const now = stateRef.current;
-      if (
-        written &&
-        now.document.elements === elements &&
-        now.historyBatchDepth === 0 &&
-        gestureRef.current.type === "none" &&
-        editingTargetRef.current === null
-      ) {
-        dispatch({ type: "DELETE_ELEMENTS", ids });
-      }
-    });
+    if (!writeSelection("cut")) return false;
+    dispatch({ type: "DELETE_ELEMENTS", ids: deletionIds(elements, selectedIds) });
     return true;
   }, [writeSelection, elements, selectedIds, dispatch]);
 

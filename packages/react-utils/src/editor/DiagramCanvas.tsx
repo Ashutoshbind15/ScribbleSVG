@@ -32,6 +32,7 @@ import {
   type Command,
 } from "./keymap";
 import { useHeldModifiers } from "./useHeldModifiers";
+import { clipboardWriteNotice, type ClipboardWriteAction } from "./clipboard";
 import { measureDomTextSize } from "./measureDomText";
 import { useCanvasInteraction } from "./useCanvasInteraction";
 import { groupPatches, ungroupPatches } from "./groups";
@@ -46,6 +47,7 @@ const PINCH_ZOOM_SENSITIVITY = 0.016;
 const CTRL_ZOOM_SENSITIVITY = 0.003;
 /** Mouse wheel (line/page deltas, no modifier). */
 const MOUSE_ZOOM_SENSITIVITY = 0.012;
+const CLIPBOARD_NOTICE_MS = 4000;
 
 export interface DiagramCanvasProps {
   /** Initial document to render (e.g. loaded from DB) */
@@ -123,6 +125,33 @@ export function DiagramCanvas({
     onChange?.(state.document);
   }, [state.document, onChange]);
 
+  // ── Notice for a clipboard write the browser refused ──
+  const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
+  const clipboardNoticeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(clipboardNoticeTimerRef.current);
+    };
+  }, []);
+  const handleClipboardWrite = useCallback(
+    (action: ClipboardWriteAction, written: boolean) => {
+      if (!mountedRef.current) return;
+      clearTimeout(clipboardNoticeTimerRef.current);
+      const notice = clipboardWriteNotice(action, written);
+      setClipboardNotice(notice);
+      if (notice) {
+        clipboardNoticeTimerRef.current = setTimeout(
+          () => setClipboardNotice(null),
+          CLIPBOARD_NOTICE_MS,
+        );
+      }
+    },
+    [],
+  );
+
   // ── Interaction hook ──
   const {
     handlePointerDown,
@@ -156,7 +185,13 @@ export function DiagramCanvas({
     stepEditingFontSize,
     updateEditingLayout,
     updateEditingText,
-  } = useCanvasInteraction(state, dispatch, svgRef, catalog.valid);
+  } = useCanvasInteraction(
+    state,
+    dispatch,
+    svgRef,
+    catalog.valid,
+    handleClipboardWrite,
+  );
 
   const [helpOpen, setHelpOpen] = useState(false);
   // Detected after mount so server and first client render agree.
@@ -670,14 +705,23 @@ export function DiagramCanvas({
           onReset={resetZoom}
         />
 
-        {catalog.warnings.length > 0 && (
-          <div
-            className="scribblesvg-editor__icon-warn"
-            role="status"
-            title={catalog.warnings.join("\n")}
-          >
-            Skipped {catalog.warnings.length} invalid icon
-            {catalog.warnings.length === 1 ? "" : "s"}
+        {(clipboardNotice || catalog.warnings.length > 0) && (
+          <div className="scribblesvg-editor__notices">
+            {clipboardNotice && (
+              <div className="scribblesvg-editor__notice" role="status">
+                {clipboardNotice}
+              </div>
+            )}
+            {catalog.warnings.length > 0 && (
+              <div
+                className="scribblesvg-editor__notice scribblesvg-editor__icon-warn"
+                role="status"
+                title={catalog.warnings.join("\n")}
+              >
+                Skipped {catalog.warnings.length} invalid icon
+                {catalog.warnings.length === 1 ? "" : "s"}
+              </div>
+            )}
           </div>
         )}
       </div>

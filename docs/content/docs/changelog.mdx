@@ -18,10 +18,10 @@ Copy and paste through the system clipboard:
 - Copy, cut and paste use only the system clipboard, so elements copied in one tab paste in another. The in-memory clipboard that paste used to prefer, and that could paste a stale copy over what you had just copied elsewhere, is no longer used.
 - Paste reads the browser's paste event instead of `navigator.clipboard.readText()`, so it never asks for clipboard permission. Ctrl/⌘ + V is no longer intercepted as a key. Clipboard text that isn't copied elements is ignored.
 - Paste no longer writes back to the clipboard. Pasting the same copy again still steps each copy further down and to the right; copy or cut starts over.
-- Cut deletes the selection only after the copy reaches the clipboard, and not at all if the browser refuses the write or the diagram changes before it lands. A second cut waits for the first. Without the Clipboard API (outside HTTPS or localhost), copy and cut do nothing and leave the key to the browser.
+- Cut removes the selection right away while the copy is written. If the browser refuses a copy or cut write, the editor shows a notice at the bottom left for a few seconds; Undo restores a cut. Without the Clipboard API (outside HTTPS or localhost), copy and cut do nothing and leave the key to the browser.
 - Paste also works when a text selection elsewhere on the page has kept the browser's paste event away from the canvas.
 - **Breaking:** `getEditorClipboard`, `setEditorClipboard` and `clearEditorClipboard` are removed, along with the in-memory clipboard they managed.
-- **Breaking for direct `useCanvasInteraction` users:** `handlePaste()` is removed. The hook returns `pasteClipboardText(text)` instead, which pastes clipboard text and returns whether it held copied elements; call it from your paste event with `e.clipboardData.getData("text/plain")`.
+- **Breaking for direct `useCanvasInteraction` users:** `handlePaste()` is removed. The hook returns `pasteClipboardText(text)` instead, which pastes clipboard text and returns whether it held copied elements; call it from your paste event with `e.clipboardData.getData("text/plain")`. An optional fifth argument, `onClipboardWrite(action, written)`, reports whether each copy or cut write succeeded.
 
 Freehand pencil:
 

@@ -204,3 +204,20 @@ export function nextPaste(
     offset: { x: PASTE_OFFSET * count, y: PASTE_OFFSET * count },
   };
 }
+
+/** Which command wrote the selection to the system clipboard. */
+export type ClipboardWriteAction = "copy" | "cut";
+
+/**
+ * The notice to show after a clipboard write, or null when there is nothing
+ * to report. A refused cut has already deleted the selection, so its notice
+ * points to Undo.
+ */
+export function clipboardWriteNotice(
+  action: ClipboardWriteAction,
+  written: boolean,
+): string | null {
+  if (written) return null;
+  const notice = "Couldn't copy: clipboard access was blocked";
+  return action === "cut" ? `${notice}. Press Undo to restore.` : notice;
+}
