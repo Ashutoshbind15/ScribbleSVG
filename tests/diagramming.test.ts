@@ -53,13 +53,10 @@ import {
 } from "../packages/react-utils/src/editor/useCanvasReducer.ts";
 import {
   PASTE_OFFSET,
-  clearEditorClipboard,
   cloneElementsForPaste,
   collectCopyElements,
-  getEditorClipboard,
   parseClipboard,
   serializeClipboard,
-  setEditorClipboard,
   translateElement,
 } from "../packages/react-utils/src/editor/clipboard.ts";
 import {
@@ -1237,26 +1234,6 @@ describe("clipboard", () => {
     assert.equal(parsed?.[0]?.id, "r1");
     assert.equal(parseClipboard("not-json"), null);
     assert.equal(parseClipboard('{"type":"other","version":1,"elements":[]}'), null);
-  });
-
-  test("stores and retrieves the in-memory editor clipboard", () => {
-    clearEditorClipboard();
-    assert.equal(getEditorClipboard(), null);
-
-    setEditorClipboard([createRectangle({ id: "clip-1", x: 9 })]);
-    const stored = getEditorClipboard();
-    assert.equal(stored?.[0]?.id, "clip-1");
-    assert.equal((stored?.[0] as RectangleElement).x, 9);
-
-    // Mutations to the returned copy must not affect storage
-    (stored![0] as RectangleElement).x = 999;
-    assert.equal(
-      (getEditorClipboard()![0] as RectangleElement).x,
-      9,
-    );
-
-    clearEditorClipboard();
-    assert.equal(getEditorClipboard(), null);
   });
 });
 

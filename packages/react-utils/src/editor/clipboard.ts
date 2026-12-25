@@ -20,7 +20,6 @@ export interface ClipboardPayload {
 /** Minimal clipboard surface so this module typechecks without DOM libs. */
 type NavigatorClipboard = {
   writeText?: (text: string) => Promise<void>;
-  readText?: () => Promise<string>;
 };
 
 /** The browser's async Clipboard API, if this page has one. */
@@ -28,32 +27,6 @@ export function getSystemClipboard(): NavigatorClipboard | undefined {
   const nav = (globalThis as { navigator?: { clipboard?: NavigatorClipboard } })
     .navigator;
   return nav?.clipboard;
-}
-
-let editorClipboard: DiagramElement[] | null = null;
-
-/**
- * @deprecated The editor copies and pastes through the system clipboard only
- * and no longer reads or writes this in-memory clipboard.
- */
-export function getEditorClipboard(): DiagramElement[] | null {
-  return editorClipboard ? editorClipboard.map(cloneElement) : null;
-}
-
-/**
- * @deprecated The editor copies and pastes through the system clipboard only
- * and no longer reads or writes this in-memory clipboard.
- */
-export function setEditorClipboard(elements: DiagramElement[]): void {
-  editorClipboard = elements.map(cloneElement);
-}
-
-/**
- * @deprecated The editor copies and pastes through the system clipboard only
- * and no longer reads or writes this in-memory clipboard.
- */
-export function clearEditorClipboard(): void {
-  editorClipboard = null;
 }
 
 function cloneElement(el: DiagramElement): DiagramElement {

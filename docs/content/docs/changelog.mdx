@@ -20,8 +20,8 @@ Copy and paste through the system clipboard:
 - Paste no longer writes back to the clipboard. Pasting the same copy again still steps each copy further down and to the right; copy or cut starts over.
 - Cut deletes the selection only after the copy reaches the clipboard, and not at all if the browser refuses the write or the diagram changes before it lands. A second cut waits for the first. Without the Clipboard API (outside HTTPS or localhost), copy and cut do nothing and leave the key to the browser.
 - Paste also works when a text selection elsewhere on the page has kept the browser's paste event away from the canvas.
-- `getEditorClipboard`, `setEditorClipboard` and `clearEditorClipboard` are deprecated: they still work but the editor no longer uses them.
-- **For direct `useCanvasInteraction` users:** the hook returns a new `pasteClipboardText(text)`, which pastes clipboard text and returns whether it held copied elements; call it from your paste event. `handlePaste()` now reads only `navigator.clipboard.readText()` (it may prompt) and rejects if the browser refuses the read.
+- **Breaking:** `getEditorClipboard`, `setEditorClipboard` and `clearEditorClipboard` are removed, along with the in-memory clipboard they managed.
+- **Breaking for direct `useCanvasInteraction` users:** `handlePaste()` is removed. The hook returns `pasteClipboardText(text)` instead, which pastes clipboard text and returns whether it held copied elements; call it from your paste event with `e.clipboardData.getData("text/plain")`.
 
 Freehand pencil:
 
@@ -50,7 +50,7 @@ Keyboard shortcuts are scoped to the focused editor:
 - Focus leaving the editor clears the selection (switching windows or tabs keeps it)
 - A Space or Shift held when focus leaves the editor is released, so panning and snapping can't stay stuck on
 - The shortcuts panel is generated from the same keymap as the keys, so it can't drift
-- **Breaking for direct `useCanvasInteraction` users:** the hook no longer listens for keys. It returns the commands (`handleDelete`, `handleCopy`, `handleCut`, `handlePaste`, `stepSelectionFontSize`, `cancelGesture`, `setSpaceHeld`, `setShiftSnap`, `releaseHeldKeys`) for your own key handler; `DiagramCanvas` wires them up for you
+- **Breaking for direct `useCanvasInteraction` users:** the hook no longer listens for keys. It returns the commands (`handleDelete`, `handleCopy`, `handleCut`, `stepSelectionFontSize`, `cancelGesture`, `setSpaceHeld`, `setShiftSnap`, `releaseHeldKeys`) for your own key handler; `DiagramCanvas` wires them up for you
 - Ctrl+Y no longer redoes on macOS (use ⌘⇧Z), matching the shortcuts panel
 
 Zoom controls in the editor:

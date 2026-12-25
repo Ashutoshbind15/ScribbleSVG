@@ -91,8 +91,5 @@ export {
   translateElement,
   serializeClipboard,
   parseClipboard,
-  getEditorClipboard,
-  setEditorClipboard,
-  clearEditorClipboard,
 } from "./clipboard";
 export type { ClipboardPayload } from "./clipboard";

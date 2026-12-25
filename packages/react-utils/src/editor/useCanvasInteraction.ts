@@ -340,17 +340,6 @@ export function useCanvasInteraction(
     [dispatch],
   );
 
-  /**
-   * Pastes from the system clipboard with the async Clipboard API, which
-   * may ask the user for permission. For paste triggered by something other
-   * than the paste event; rejects if the browser refuses the read.
-   */
-  const handlePaste = useCallback(async () => {
-    const clipboard = getSystemClipboard();
-    if (!clipboard?.readText) return;
-    pasteClipboardText(await clipboard.readText());
-  }, [pasteClipboardText]);
-
   // ── Step the font size of every selected text / labeled shape ──
   const stepSelectionFontSize = useCallback(
     (direction: 1 | -1) => {
@@ -1084,7 +1073,6 @@ export function useCanvasInteraction(
     handleDelete,
     handleCopy,
     handleCut,
-    handlePaste,
     pasteClipboardText,
     stepSelectionFontSize,
     cancelGesture,
