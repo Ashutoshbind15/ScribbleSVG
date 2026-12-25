@@ -88,22 +88,41 @@ export function gestureEnd(gesture: Gesture, e: PointerSignal): GestureEnd | nul
 }
 
 /**
- * The action that closes the history batch `gesture` opened at its press:
- * `END_HISTORY` on release, `CANCEL_HISTORY` on abort. Panning and the
- * marquee change no elements and open none.
+ * What a press does to `gesture`: `start` one when idle, `ignore` another
+ * pointer's press, or `abort` the gesture when its own pointer presses again
+ * (its release never arrived). An aborting press starts nothing, since its
+ * handler still sees the elements from before the rollback.
  */
-export function closeGestureHistory(gesture: Gesture, end: GestureEnd): CanvasAction | null {
+export function pressClaim(gesture: Gesture, e: PointerSignal): "start" | "ignore" | "abort" {
+  if (gesture.type === "none") return "start";
+  return gestureEnd(gesture, e) ? "abort" : "ignore";
+}
+
+/**
+ * Whether `gesture` changes elements, so its press opens a history batch.
+ * Panning and the marquee don't.
+ */
+export function opensHistory(gesture: Gesture): boolean {
   switch (gesture.type) {
     case "dragging":
     case "resizing":
     case "creating":
     case "drawing":
-      return { type: end === "release" ? "END_HISTORY" : "CANCEL_HISTORY" };
+      return true;
     case "panning":
     case "marqueeing":
     case "none":
-      return null;
+      return false;
   }
+}
+
+/**
+ * The action that closes the history batch `gesture` opened at its press:
+ * `END_HISTORY` on release, `CANCEL_HISTORY` on abort.
+ */
+export function closeGestureHistory(gesture: Gesture, end: GestureEnd): CanvasAction | null {
+  if (!opensHistory(gesture)) return null;
+  return { type: end === "release" ? "END_HISTORY" : "CANCEL_HISTORY" };
 }
 
 /** The marquee follows the pointer; other gestures are unchanged. */

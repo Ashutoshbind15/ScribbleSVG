@@ -95,7 +95,7 @@ Each drag, resize, group scale, shape or icon drag-out, pencil stroke, marquee a
 - Other pointers can't touch it. A second finger, a resting palm or a pen beside a touch is ignored until the gesture ends, so it can't bend a stroke or drop a drag.
 - **Escape** cancels the gesture in progress, whatever it is. The elements and selection go back to how they were at the press, and no undo step is left. A pan stops where it is, since the viewport isn't in history. Escape also drops an arrow or line whose first point is placed.
 - When the browser takes the pointer away (`pointercancel` or lost pointer capture: a system gesture, palm rejection, a dialog, switching windows), the gesture is cancelled the same way.
-- If a release never arrives, the next press from the same pointer, or a mouse move with no button held, cancels the gesture.
+- If a release never arrives, the next press from the same pointer, or a mouse move with no button held, cancels the gesture. That press does nothing else; press again to start something new.
 
 ## Keyboard and focus
 

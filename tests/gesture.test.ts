@@ -16,8 +16,10 @@ import {
   gestureEnd,
   getMarqueeBounds,
   moveMarquee,
+  opensHistory,
   ownsPointer,
   panViewport,
+  pressClaim,
   startCreation,
   type Gesture,
   type GestureEnd,
@@ -257,6 +259,42 @@ describe("a gesture follows only the pointer that pressed", () => {
   test("a new press from the gesture's own pointer aborts it: its release never arrived", () => {
     assertRolledBack(deliver(gestures.drag!(), pointer("pointerdown")));
   });
+});
+
+describe("a press claims the canvas only when it is idle", () => {
+  test("an idle canvas lets any press start a gesture", () => {
+    assert.equal(pressClaim(IDLE, pointer("pointerdown")), "start");
+    assert.equal(pressClaim(IDLE, pointer("pointerdown", PALM)), "start");
+  });
+
+  for (const [name, press] of Object.entries(gestures)) {
+    test(`${name}: another pointer's press is ignored and leaves the gesture running`, () => {
+      const session = press();
+      assert.equal(pressClaim(session.gesture, pointer("pointerdown", PALM)), "ignore");
+    });
+
+    test(`${name}: a stale press from its own pointer only aborts, and the next press starts clean`, () => {
+      const session = press();
+      assert.equal(pressClaim(session.gesture, pointer("pointerdown")), "abort");
+      const aborted = finish(session, "abort");
+      assertRolledBack(aborted);
+      assert.equal(pressClaim(aborted.gesture, pointer("pointerdown")), "start");
+    });
+  }
+});
+
+describe("a gesture opens a history batch exactly when it closes one", () => {
+  for (const [name, press] of Object.entries(gestures)) {
+    test(name, () => {
+      const { gesture } = press();
+      const opened = run(base, ...(opensHistory(gesture) ? [{ type: "BEGIN_HISTORY" } as const] : []));
+      for (const end of ["release", "abort"] as const) {
+        const closed = finish({ gesture, state: opened }, end).state;
+        assert.equal(closed.historyBatchDepth, 0, end);
+      }
+      assert.equal(opensHistory(gesture), name !== "marquee");
+    });
+  }
 });
 
 describe("the browser taking the pointer rolls the gesture back", () => {

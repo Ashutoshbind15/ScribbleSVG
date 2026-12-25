@@ -39,8 +39,10 @@ import {
   getMarqueeBounds,
   IDLE,
   moveMarquee,
+  opensHistory,
   ownsPointer,
   panViewport,
+  pressClaim,
   startCreation,
   type Gesture,
   type GestureEnd,
@@ -370,6 +372,19 @@ export function useCanvasInteraction(
     [setGesture, dispatch, svgRef],
   );
 
+  /**
+   * Starts `next` on its pointer. The capture comes first: it throws for a
+   * pointer that is no longer active, and must not leave a history batch open.
+   */
+  const beginGesture = useCallback(
+    (svg: SVGSVGElement, next: Exclude<Gesture, { type: "none" }>) => {
+      svg.setPointerCapture(next.pointerId);
+      if (opensHistory(next)) dispatch({ type: "BEGIN_HISTORY" });
+      setGesture(next);
+    },
+    [dispatch, setGesture],
+  );
+
   /** Escape: drop a connector in progress and abort any pointer gesture. */
   const cancelGesture = useCallback(() => {
     cancelArrow();
@@ -609,15 +624,21 @@ export function useCanvasInteraction(
    * Whether press `e` may act. A press from another pointer while a gesture
    * is in progress (a second finger, a palm, a pen beside a touch) is
    * ignored. A press from the gesture's own pointer means its release never
-   * arrived, so that gesture is aborted first.
+   * arrived: it aborts that gesture and goes no further, not even to the
+   * canvas below a handle. The next press starts clean.
    */
   const claimPress = useCallback(
     (e: React.PointerEvent): boolean => {
-      const active = gestureRef.current;
-      if (active.type === "none") return true;
-      if (!gestureEnd(active, e)) return false;
-      endGesture("abort");
-      return true;
+      switch (pressClaim(gestureRef.current, e)) {
+        case "start":
+          return true;
+        case "ignore":
+          return false;
+        case "abort":
+          endGesture("abort");
+          e.stopPropagation();
+          return false;
+      }
     },
     [endGesture],
   );
@@ -651,11 +672,7 @@ export function useCanvasInteraction(
         e.preventDefault();
         e.stopPropagation();
         const session = startGroupScale(elements, selectedIds, handle, getCanvasPoint(e));
-        if (session) {
-          dispatch({ type: "BEGIN_HISTORY" });
-          setGesture({ type: "resizing", ...session, pointerId: e.pointerId });
-          svg.setPointerCapture(e.pointerId);
-        }
+        if (session) beginGesture(svg, { type: "resizing", ...session, pointerId: e.pointerId });
         return;
       }
       if (selectedIds.size !== 1) return;
@@ -669,10 +686,7 @@ export function useCanvasInteraction(
 
       const canvasPoint = getCanvasPoint(e);
       const session = startResize(elements, selectedId, handle, canvasPoint);
-      if (!session) return;
-      dispatch({ type: "BEGIN_HISTORY" });
-      setGesture({ type: "resizing", ...session, pointerId: e.pointerId });
-      svg.setPointerCapture(e.pointerId);
+      if (session) beginGesture(svg, { type: "resizing", ...session, pointerId: e.pointerId });
     },
     [
       editingTarget,
@@ -682,8 +696,7 @@ export function useCanvasInteraction(
       svgRef,
       getCanvasPoint,
       claimPress,
-      dispatch,
-      setGesture,
+      beginGesture,
     ],
   );
 
@@ -695,17 +708,15 @@ export function useCanvasInteraction(
     (
       e: React.PointerEvent<SVGSVGElement>,
       svg: SVGSVGElement,
-      gesture: Gesture,
+      gesture: Exclude<Gesture, { type: "none" }>,
       element: DiagramElement,
       select = true,
     ) => {
       e.preventDefault();
-      setGesture(gesture);
-      dispatch({ type: "BEGIN_HISTORY" });
+      beginGesture(svg, gesture);
       dispatch({ type: "PLACE_ELEMENT", element, select });
-      svg.setPointerCapture(e.pointerId);
     },
-    [dispatch, setGesture],
+    [dispatch, beginGesture],
   );
 
   const startSelectionResize = useCallback(
@@ -713,11 +724,9 @@ export function useCanvasInteraction(
       const session = selectedIds.size > 1
         ? startGroupScale(elements, selectedIds, handle, point)
         : startResize(elements, [...selectedIds][0], handle, point);
-      if (!session) return null;
-      dispatch({ type: "BEGIN_HISTORY" });
-      return { type: "resizing" as const, ...session, pointerId };
+      return session && { type: "resizing" as const, ...session, pointerId };
     },
-    [elements, selectedIds, dispatch],
+    [elements, selectedIds],
   );
 
   /** Select tool press: resize from a handle, drag what's under the pointer, or start a marquee. */
@@ -728,11 +737,6 @@ export function useCanvasInteraction(
       point: Point,
       targets: DiagramElement[],
     ) => {
-      const beginGesture = (next: Gesture) => {
-        setGesture(next);
-        svg.setPointerCapture(e.pointerId);
-      };
-
       // A group that can't scale falls through to a normal press
       const handle = hitTestSelectionHandle(point, targets, selectedIds, viewport.zoom);
       const { pointerId } = e;
@@ -743,7 +747,7 @@ export function useCanvasInteraction(
 
       if (resizing) {
         e.preventDefault();
-        beginGesture(resizing);
+        beginGesture(svg, resizing);
       } else if (hitElement) {
         e.stopPropagation();
         const alreadySelected = selectedIds.has(hitElement.id);
@@ -765,8 +769,7 @@ export function useCanvasInteraction(
             screenStart: { x: e.clientX, y: e.clientY },
           };
         }
-        dispatch({ type: "BEGIN_HISTORY" });
-        beginGesture({
+        beginGesture(svg, {
           type: "dragging",
           pendingEdit,
           pointerId,
@@ -775,8 +778,7 @@ export function useCanvasInteraction(
       } else if (!e.shiftKey && hitTestGroupSelection(point, targets, selectedIds)) {
         // Empty space inside a multi-selection's group box drags the group
         e.stopPropagation();
-        dispatch({ type: "BEGIN_HISTORY" });
-        beginGesture({
+        beginGesture(svg, {
           type: "dragging",
           pendingEdit: null,
           pointerId,
@@ -785,7 +787,7 @@ export function useCanvasInteraction(
       } else {
         // Empty canvas → box selection (click without drag clears)
         e.preventDefault();
-        beginGesture({
+        beginGesture(svg, {
           type: "marqueeing",
           startPoint: point,
           currentPoint: point,
@@ -795,7 +797,7 @@ export function useCanvasInteraction(
         });
       }
     },
-    [selectedIds, viewport.zoom, editingTarget, dispatch, elements, startSelectionResize, setGesture],
+    [selectedIds, viewport.zoom, editingTarget, dispatch, elements, startSelectionResize, beginGesture],
   );
 
   // ── Pointer down on SVG ──
@@ -819,13 +821,12 @@ export function useCanvasInteraction(
       // Middle-click or space+left-click → pan, whatever the tool
       if (e.button === 1 || (e.button === 0 && spaceHeld)) {
         e.preventDefault();
-        setGesture({
+        beginGesture(svg, {
           type: "panning",
           screenStart: { x: e.clientX, y: e.clientY },
           viewportStart: { x: viewport.x, y: viewport.y },
           pointerId: e.pointerId,
         });
-        svg.setPointerCapture(e.pointerId);
         return;
       }
       if (e.button !== 0) return; // tools act on left-click only
@@ -885,7 +886,7 @@ export function useCanvasInteraction(
     [
       svgRef,
       claimPress,
-      setGesture,
+      beginGesture,
       snapThreshold,
       getCanvasPoint,
       spaceHeld,

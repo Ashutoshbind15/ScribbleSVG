@@ -17,7 +17,7 @@ Gestures can't get stuck:
 
 - A drag, resize, group scale, shape or icon drag-out, pencil stroke, marquee or pan follows only the pointer that started it. A second finger, a palm or a pen beside a touch is ignored until it ends.
 - **Escape** now cancels any gesture in progress, not only a marquee or a pencil stroke. A drag, resize, group scale or shape drag-out puts the elements and selection back as they were at the press and leaves no undo step.
-- When the browser takes the pointer away (`pointercancel` or lost pointer capture), the gesture is cancelled the same way instead of staying active. A release that never arrives is caught by the next press from that pointer or by a mouse move with no button held.
+- When the browser takes the pointer away (`pointercancel` or lost pointer capture), the gesture is cancelled the same way instead of staying active. A release that never arrives is caught by the next press from that pointer or by a mouse move with no button held. That press only cancels; it doesn't start a new gesture from the stale state.
 - A press and release within one frame always completes: a quick click with a shape tool places one shape as one undo step.
 - **Behaviour change for embedders:** every active `Gesture` now carries the `pointerId` that started it, and the `cancelled` gesture type is gone (a cancelled gesture goes straight back to `none`). `useCanvasInteraction` returns a new `handlePointerCancel`; wire it to `onPointerCancel` and `onLostPointerCapture` on the canvas SVG.
 
