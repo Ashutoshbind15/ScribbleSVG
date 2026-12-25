@@ -13,6 +13,10 @@ Package versions in this monorepo (see each package’s `package.json` for the s
 
 ## Unreleased
 
+Fixes:
+
+- `generateSeed()` never returns 0. Rough.js treats a seed of 0 as unseeded, so an element that drew it would have looked different on every render. Seeds are now integers from 1 to 2³¹ − 1.
+
 Freehand pencil:
 
 - New **pencil** tool in the editor toolbar. Each press-drag draws one stroke, and the tool stays active between strokes. Like dragging out a shape, the stroke is in the document from the press and `onChange` fires as it grows; it is one undo step.
