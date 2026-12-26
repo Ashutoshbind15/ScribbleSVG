@@ -52,7 +52,11 @@ const CLIPBOARD_NOTICE_MS = 4000;
 export interface DiagramCanvasProps {
   /** Initial document to render (e.g. loaded from DB) */
   initialDocument?: DiagramDocument;
-  /** Called whenever the document changes (for parent state tracking) */
+  /**
+   * Called once on mount with the initial document, then whenever the
+   * document changes (for parent state tracking). A new function on each
+   * render, such as an inline arrow, doesn't call it again.
+   */
   onChange?: (document: DiagramDocument) => void;
   /**
    * Icon catalog for resolving `icon` elements by `iconId`.
@@ -121,9 +125,13 @@ export function DiagramCanvas({
   }, [dispatch]);
 
   // ── Notify parent of document changes ──
+  const onChangeRef = useRef(onChange);
   useEffect(() => {
-    onChange?.(state.document);
-  }, [state.document, onChange]);
+    onChangeRef.current = onChange;
+  });
+  useEffect(() => {
+    onChangeRef.current?.(state.document);
+  }, [state.document]);
 
   // ── Notice for a clipboard write the browser refused ──
   const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
@@ -157,6 +165,7 @@ export function DiagramCanvas({
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handlePointerCancel,
     handleDoubleClick,
     handleResizeHandlePointerDown,
     handleConnectionPointPointerDown,
@@ -615,6 +624,8 @@ export function DiagramCanvas({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handlePointerCancel}
           onDoubleClick={handleDoubleClick}
         >
           {/* Elements in array order (first = bottom, last = top) */}

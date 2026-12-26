@@ -1,9 +1,10 @@
-import rough from "roughjs";
+const MAX_SEED = 2 ** 31 - 1;
 
 /**
- * Generate a random seed for deterministic Rough.js rendering.
- * Uses Rough.js's built-in seed generator for consistency.
+ * A random seed for deterministic Rough.js rendering: an integer from 1 to
+ * 2^31 − 1. Never 0, which Rough.js takes as "no seed" and redraws randomly
+ * every render.
  */
 export function generateSeed(): number {
-  return rough.newSeed();
+  return 1 + Math.floor(Math.random() * MAX_SEED);
 }

@@ -78,6 +78,19 @@ export function TextSizeGrip({
   const [typing, setTyping] = useState(false);
   const dragRef = useRef<GripDrag | null>(null);
 
+  const onEndRef = useRef(onEnd);
+  useEffect(() => {
+    onEndRef.current = onEnd;
+  });
+  useEffect(
+    () => () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      onEndRef.current();
+    },
+    [],
+  );
+
   // Flash the readout when the size changes from elsewhere (shortcuts).
   const lastFontSizeRef = useRef(fontSize);
   useEffect(() => {
@@ -127,6 +140,7 @@ export function TextSizeGrip({
     // Keep focus in the inline editor and keep the canvas from reacting.
     e.preventDefault();
     e.stopPropagation();
+    if (dragRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       pointerId: e.pointerId,
@@ -160,8 +174,10 @@ export function TextSizeGrip({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    e.currentTarget.releasePointerCapture(e.pointerId);
     dragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
     setDragging(false);
     onEnd();
   };
@@ -196,6 +212,7 @@ export function TextSizeGrip({
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
       >
