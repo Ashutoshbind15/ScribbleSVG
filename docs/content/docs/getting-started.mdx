@@ -1,85 +1,143 @@
 ---
 title: Getting started
-description: Install ScribbleSVG and render your first diagram
+description: Install ScribbleSVG, then show, edit and save your first diagram
 ---
 
+This page takes a React app from install to an editable diagram that survives a page reload.
+
+## Create an app
+
+You need a React 18 or 19 app. To follow along in a new one, create it with Vite and start the dev server:
+
+```bash
+pnpm create vite my-diagrams --template react-ts --no-interactive
+cd my-diagrams
+pnpm install
+pnpm dev
+```
+
 ## Install
+
+Add both packages:
 
 ```bash
 pnpm add @scribblesvg/core @scribblesvg/react-utils
 ```
 
-Peer dependencies: React 18 or 19.
+With npm, run `npm install @scribblesvg/core @scribblesvg/react-utils`. React and React DOM are peer dependencies, so the packages use the copy your app already has.
 
-## Read-only preview
+## Show a diagram
 
-```tsx
+A diagram is a plain object of type `DiagramDocument`. Create `src/diagram.ts` with a small order flow: a web app calls an orders API, which writes to a database.
+
+```ts title="src/diagram.ts"
+import type { DiagramDocument } from "@scribblesvg/core";
+
+export const orderFlow: DiagramDocument = {
+  version: 1,
+  viewport: { x: 320, y: 36, zoom: 1 },
+  elements: [
+    { id: "web", type: "rectangle", seed: 1201, x: 0, y: 0, width: 160, height: 72, text: "Web app" },
+    { id: "api", type: "rectangle", seed: 2402, x: 260, y: 0, width: 160, height: 72, text: "Orders API" },
+    { id: "db", type: "cylinder", seed: 3603, x: 520, y: -12, width: 120, height: 96, text: "Orders DB" },
+    { id: "web-to-api", type: "arrow", seed: 4804, startX: 160, startY: 36, endX: 260, endY: 36, startBinding: "web", endBinding: "api" },
+    { id: "api-to-db", type: "arrow", seed: 6005, startX: 420, startY: 36, endX: 520, endY: 36, startBinding: "api", endBinding: "db" },
+  ],
+};
+```
+
+Each element has an `id`, a `type` and a `seed`. The seed fixes the element's hand-drawn strokes, so the diagram looks the same every time. The arrows name the shapes they connect in `startBinding` and `endBinding`. The `viewport` is the point the editor centers on, and its zoom.
+
+Replace `src/App.tsx` with a read-only view of the diagram:
+
+```tsx title="src/App.tsx"
 import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
-import { EMPTY_DOCUMENT, type DiagramDocument } from "@scribblesvg/core";
+import { orderFlow } from "./diagram";
 
-function Preview({ document }: { document: DiagramDocument }) {
-  return (
-    <DiagramRenderer
-      document={document ?? EMPTY_DOCUMENT}
-      colors={{ stroke: "#111", text: "#111" }}
-      className="w-full"
-    />
-  );
+export default function App() {
+  return <DiagramRenderer document={orderFlow} aria-label="Order flow" />;
 }
 ```
 
-No CSS import is required for the renderer.
+`DiagramRenderer` draws one `<svg>` that fills the width of its container and keeps the diagram's proportions. It needs no CSS import. By default its strokes and text use the surrounding text color.
 
-## Interactive editor
+## Add the editor
 
-Import the bundled editor CSS once in your app:
+Replace `src/App.tsx` again, this time with the editor:
 
-```tsx
+```tsx title="src/App.tsx"
 import "@scribblesvg/react-utils/editor.css";
-import { useState } from "react";
 import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
-import { EMPTY_DOCUMENT, type DiagramDocument } from "@scribblesvg/core";
+import { orderFlow } from "./diagram";
 
-function Editor() {
-  const [document, setDocument] = useState<DiagramDocument>(EMPTY_DOCUMENT);
-
+export default function App() {
   return (
-    <div style={{ height: 600 }}>
-      <DiagramCanvas
-        initialDocument={document}
-        onChange={setDocument}
-      />
+    <div style={{ height: 480 }}>
+      <DiagramCanvas initialDocument={orderFlow} />
     </div>
   );
 }
 ```
 
-The editor fills its container (`height: 100%`). Give the wrapper (or `className` on `DiagramCanvas`) a bounded height.
+The editor needs its stylesheet, so import `editor.css` once in your app. The editor fills the height of its container, so give the container a fixed height.
 
-## Validate JSON
+Try it: drag the Orders API box and both arrows follow it. Pick a shape from the toolbar and drag on the canvas to draw one. A reload loses your changes, which the next step fixes.
 
-On the server or in tooling, parse saved diagrams with core:
+## Save and load
 
-```ts
-import { parseDiagramDocument } from "@scribblesvg/core";
+The editor calls `onChange` with the whole document after every change. Save it to `localStorage`, and check what you read back before you use it:
 
-const document = parseDiagramDocument(JSON.parse(raw));
+```tsx title="src/App.tsx"
+import "@scribblesvg/react-utils/editor.css";
+import { useState } from "react";
+import { parseDiagramDocument, type DiagramDocument } from "@scribblesvg/core";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+import { orderFlow } from "./diagram";
+
+const STORAGE_KEY = "order-flow";
+
+function loadDiagram(): DiagramDocument {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === null) return orderFlow;
+  try {
+    return parseDiagramDocument(JSON.parse(saved));
+  } catch (error) {
+    console.error("The saved diagram is not valid, so it was not loaded.", error);
+    return orderFlow;
+  }
+}
+
+export default function App() {
+  const [diagram, setDiagram] = useState(loadDiagram);
+
+  function save(next: DiagramDocument) {
+    setDiagram(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  }
+
+  return (
+    <>
+      <div style={{ height: 480 }}>
+        <DiagramCanvas initialDocument={diagram} onChange={save} />
+      </div>
+      <DiagramRenderer document={diagram} aria-label="Order flow preview" />
+    </>
+  );
+}
 ```
 
-## Monorepo apps
+Edit the diagram and reload the page: your changes are still there. The preview below the editor is a `DiagramRenderer` drawing the same document, and it updates as you edit.
 
-This repo also ships Vite apps for local demos:
+- `onChange` fires once when the editor mounts, then after every change, including pan and zoom. The viewport is part of the document, so a reload reopens the editor where you left it.
+- The editor reads `initialDocument` only when it mounts. Passing a new value later doesn't reset it.
+- `parseDiagramDocument` throws if the data isn't a valid `DiagramDocument`. Anything you read from storage, a server or a file comes from outside your code, so validate it before you use it.
 
-```bash
-pnpm install
-pnpm dev          # drawing site
-pnpm dev:playground
-```
+To save to a server instead, see [Save and load](/docs/guides/save-and-load).
 
-Docs are published at [https://scribblesvg-docs.ashutoshbind.com/](https://scribblesvg-docs.ashutoshbind.com/). To run the docs site locally:
-
-```bash
-pnpm --filter docs dev
-```
-
-Open [http://localhost:4000](http://localhost:4000).
+<Cards>
+  <Card title="The document" href="/docs/concepts/document" description="What a DiagramDocument holds and how it is validated" />
+  <Card title="Editor and renderer" href="/docs/concepts/editor-and-renderer" description="When to use each component" />
+  <Card title="Save and load" href="/docs/guides/save-and-load" description="Keep a diagram in sync with your backend" />
+  <Card title="Fit the editor in your layout" href="/docs/guides/layout" description="Size the editor inside your page" />
+</Cards>

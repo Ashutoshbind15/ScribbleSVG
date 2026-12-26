@@ -1,43 +1,50 @@
 ---
-title: Overview
-description: What ScribbleSVG is and how the packages fit together
+title: Introduction
+description: What ScribbleSVG is, when to use it, and how the two packages fit together
 ---
 
-**ScribbleSVG** is a lightweight, low-dependency SVG toolkit for basic diagrams and sketches with a hand-drawn scribble style. Diagrams are a serializable `DiagramDocument` — save as JSON, load later, and strokes stay consistent via per-shape seeds.
+ScribbleSVG is a small React library that adds hand-drawn SVG diagrams to your app: an editor your users draw in, and a renderer that shows the result.
+
+## Why use it
+
+- **A hand-drawn look.** Boxes, arrows and freehand strokes look sketched, which suits notes, design docs and early plans.
+- **Small.** `@scribblesvg/core` has one runtime dependency, Rough.js, for the sketched strokes. `@scribblesvg/react-utils` depends only on core, and React is a peer dependency.
+- **The document is plain JSON.** A whole diagram is one `DiagramDocument` object. Store it in your database, send it through your API, and check it with one function call when it comes back.
+- **It renders the same everywhere.** Each element carries a seed that fixes its strokes, so a diagram looks the same in the editor, in the renderer, on the server and after a reload.
+
+A diagram holds rectangles, circles, cylinders and diamonds, arrows and lines that stay attached to the shapes they connect, text, icons from your own catalog, images and freehand pencil strokes. Elements can be grouped.
+
+## What it isn't
+
+ScribbleSVG is a diagramming library you embed in your own app. It isn't:
+
+- **A standalone whiteboard app.** Your app provides the page, the storage and the accounts.
+- **A collaboration server.** The editor hands you the document on every change. Syncing it between users is up to your app.
+- **A general vector editor.** It draws diagrams: shapes, connectors, text, icons, images and freehand strokes. It doesn't edit arbitrary paths, gradients or layers.
 
 ## Size
 
-Measured client entry points (esbuild minify, React / ReactDOM external, CSS not counted):
+Each entry point is measured from the built packages, bundled and minified with esbuild, with React and React DOM left out. Gzip is at the default level. CSS isn't counted.
 
 | Entry | Minified | Gzip |
 | --- | --- | --- |
-| `@scribblesvg/react-utils/editor` | ~72 KB | ~24 KB |
-| `@scribblesvg/react-utils/renderer` | ~33 KB | ~11 KB |
-| `@scribblesvg/core` | ~33 KB | ~11 KB |
+| `@scribblesvg/react-utils/editor` | 107 KB | 36 KB |
+| `@scribblesvg/react-utils/renderer` | 36 KB | 12 KB |
+| `@scribblesvg/core` | 35 KB | 12 KB |
 
-Import the editor and renderer from those subpaths so hosts only pull what they use. React is a peer dependency (not included above). Runtime hard deps are intentionally small: **roughjs** in core for the scribble look; **react-utils** depends only on core.
+The editor and renderer sizes include core, so they don't add up. A page imports only the entry it uses: a page that only shows diagrams loads the renderer and never the editor.
 
-## Packages
+## The two packages
 
-| Package | Description |
+| Package | What it holds |
 | --- | --- |
-| **[@scribblesvg/core](/docs/reference/core-api)** | Types, geometry, validation, and rendering primitives |
-| **[@scribblesvg/react-utils](/docs/concepts/editor-and-renderer)** | React editor (`DiagramCanvas`) and read-only view (`DiagramRenderer`) |
+| `@scribblesvg/core` | The `DiagramDocument` types, validation, geometry and the hand-drawn path data. No React, so it also runs on a server. |
+| `@scribblesvg/react-utils` | The `DiagramCanvas` editor and the read-only `DiagramRenderer`, plus icon and color helpers. |
 
-## Canvas & renderer
-
-`DiagramCanvas` is the interactive editor: pan, zoom, draw shapes, connect arrows, and edit text.
-
-`DiagramRenderer` is a read-only view that turns the same document into SVG — useful anywhere you need to display a diagram without the editor chrome.
-
-Both work from the same document model. Each shape carries a seed so its hand-drawn strokes stay consistent across sessions and surfaces.
-
-## Where to go next
+You install both. Your app imports document types and validation from core, and components from react-utils.
 
 <Cards>
-  <Card title="Getting started" href="/docs/getting-started" description="Install the packages and render your first diagram" />
-  <Card title="Document model" href="/docs/concepts/document" description="DiagramDocument shape and element types" />
-  <Card title="Editor" href="/docs/reference/diagram-canvas" description="DiagramCanvas props, CSS, and icons" />
-  <Card title="Renderer" href="/docs/reference/diagram-renderer" description="Read-only SVG output and color presets" />
-  <Card title="Changelog" href="/docs/changelog" description="Recent package versions" />
+  <Card title="Getting started" href="/docs/getting-started" description="Install the packages and show, edit and save a diagram" />
+  <Card title="The document" href="/docs/concepts/document" description="What a DiagramDocument holds and how to validate one" />
+  <Card title="Editor and renderer" href="/docs/concepts/editor-and-renderer" description="The two components and when to use which" />
 </Cards>
