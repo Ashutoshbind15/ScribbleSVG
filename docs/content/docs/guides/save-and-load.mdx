@@ -1,10 +1,187 @@
 ---
 title: Save and load
-description: Keep a diagram in sync with your backend
+description: Save diagrams to your API as people edit, and load them back safely
 ---
 
-## Persistence
+This guide saves a diagram to your backend while someone edits it, and loads it back into the editor.
 
-Use `onChange` to keep the document in sync (e.g. save to your backend). The document is plain JSON from `@scribblesvg/core` — see [Document model](/docs/concepts/document).
+## Listen for changes
+
+`DiagramCanvas` reports the whole document through `onChange`. The document is plain JSON (see [The document](/docs/concepts/document)), so you can send it to your API as it is.
+
+```tsx
+<DiagramCanvas
+  initialDocument={document}
+  onChange={(next) => console.log(next.elements.length)}
+/>
+```
 
 `onChange` fires once when the editor mounts, with the initial document, and then on every change. An inline function is fine: a new one on each render doesn't fire it again.
+
+## Save to your API
+
+Debounce the saves so a drag or a pencil stroke sends one request, not hundreds. This hook waits for a second of quiet, then sends the document with `fetch`. It skips a document that matches the last one saved, so the call on mount sends nothing.
+
+```tsx
+import { useEffect, useRef, useState } from "react";
+import type { DiagramDocument } from "@scribblesvg/core";
+
+type SaveStatus = "saved" | "saving" | "error";
+
+export function useDiagramAutosave(diagramId: string, initial: DiagramDocument) {
+  const [status, setStatus] = useState<SaveStatus>("saved");
+  const lastSaved = useRef(JSON.stringify(initial));
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const save = (document: DiagramDocument) => {
+    const body = JSON.stringify(document);
+    clearTimeout(timer.current);
+    if (body === lastSaved.current) return;
+
+    timer.current = setTimeout(async () => {
+      setStatus("saving");
+      try {
+        const response = await fetch(`/api/diagrams/${diagramId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+        if (!response.ok) throw new Error(`Save failed: ${response.status}`);
+        lastSaved.current = body;
+        setStatus("saved");
+      } catch (error) {
+        console.error(error);
+        setStatus("error");
+      }
+    }, 1000);
+  };
+
+  return { save, status };
+}
+```
+
+Pass `save` straight to `onChange`, and show the status so people know when their work is stored.
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import type { DiagramDocument } from "@scribblesvg/core";
+
+export function DiagramEditor({
+  diagramId,
+  initialDocument,
+}: {
+  diagramId: string;
+  initialDocument: DiagramDocument;
+}) {
+  const { save, status } = useDiagramAutosave(diagramId, initialDocument);
+
+  return (
+    <>
+      <p role="status">
+        {status === "saving" ? "Saving..." : status === "error" ? "Not saved" : "Saved"}
+      </p>
+      <div style={{ height: 600 }}>
+        <DiagramCanvas initialDocument={initialDocument} onChange={save} />
+      </div>
+    </>
+  );
+}
+```
+
+A change made in the last second before the page closes is not sent. If that matters, also send the pending document from a `pagehide` listener.
+
+## Load a saved diagram
+
+Validate every document you load with `parseDiagramDocument` from `@scribblesvg/core`. It returns the document typed as `DiagramDocument`, or throws if anything in it is invalid, including an image with a source the editor would refuse.
+
+```tsx
+import { EMPTY_DOCUMENT, parseDiagramDocument, type DiagramDocument } from "@scribblesvg/core";
+
+async function loadDiagram(diagramId: string): Promise<DiagramDocument> {
+  const response = await fetch(`/api/diagrams/${diagramId}`);
+  if (response.status === 404) return EMPTY_DOCUMENT;
+  if (!response.ok) throw new Error(`Load failed: ${response.status}`);
+  return parseDiagramDocument(await response.json());
+}
+```
+
+A diagram that doesn't exist yet opens as `EMPTY_DOCUMENT`.
+
+The editor reads `initialDocument` only when it mounts. Passing a different document later does not change what it shows. So wait for the load to finish before you render the editor, and give it a `key` so that opening another diagram mounts a fresh editor.
+
+```tsx
+import { useEffect, useState } from "react";
+import type { DiagramDocument } from "@scribblesvg/core";
+
+type Loaded =
+  | { diagramId: string; document: DiagramDocument }
+  | { diagramId: string; error: string };
+
+export function DiagramPage({ diagramId }: { diagramId: string }) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    loadDiagram(diagramId).then(
+      (document) => current && setLoaded({ diagramId, document }),
+      (error: unknown) => current && setLoaded({ diagramId, error: String(error) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [diagramId]);
+
+  if (!loaded || loaded.diagramId !== diagramId) return <p>Loading diagram...</p>;
+  if ("error" in loaded) {
+    return <p role="alert">This diagram could not be opened. Your saved copy has not been changed.</p>;
+  }
+  return (
+    <DiagramEditor
+      key={diagramId}
+      diagramId={diagramId}
+      initialDocument={loaded.document}
+    />
+  );
+}
+```
+
+When `parseDiagramDocument` throws, show an error and keep the editor closed. Don't fall back to an empty editor: its first autosave would replace the stored diagram with an empty one. The error message is always `Invalid DiagramDocument`. Use `isDiagramDocument` instead if you only need a yes or no.
+
+## Validate on the server too
+
+Your API receives JSON from the browser, so check it before you store it. Core has no React or DOM dependency and runs in Node. This Next.js route handler assumes your own `saveDiagram(id, document)` function.
+
+```ts
+import { isDiagramDocument } from "@scribblesvg/core";
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body: unknown = await request.json();
+  if (!isDiagramDocument(body)) {
+    return Response.json({ error: "Invalid diagram" }, { status: 400 });
+  }
+  await saveDiagram(id, body);
+  return new Response(null, { status: 204 });
+}
+```
+
+## The viewport is part of the document
+
+The document includes the viewport, the pan and zoom, so a diagram reopens where it was left. Panning and zooming fire `onChange` like any other edit, and the hook above saves them.
+
+The viewport is not part of undo history. Undo and redo change elements and the selection, never the view. To frame the content when a diagram opens instead of using the saved view, pass `fitOnLoad` (see [Fit the editor in your layout](/docs/guides/layout#frame-the-content-on-load)).
+
+## Taking your diagrams elsewhere
+
+Your diagrams are never locked in. A document is plain JSON with a small, versioned format, documented in [Document format](/docs/reference/document-format). You can read it, migrate it or generate it with your own code.
+
+Export gives standard SVG and PNG files that open anywhere, without ScribbleSVG (see [Export to SVG and PNG](/docs/guides/export)). If you stop using the packages, your stored diagrams stay readable.
+
+<Cards>
+  <Card title="Fit the editor in your layout" href="/docs/guides/layout" description="Bounded, full-height and responsive editors" />
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" description="Download a diagram or render it on a server" />
+  <Card title="Document format" href="/docs/reference/document-format" description="Every field of a saved diagram" />
+</Cards>

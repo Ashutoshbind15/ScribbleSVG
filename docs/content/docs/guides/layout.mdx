@@ -1,11 +1,13 @@
 ---
 title: Fit the editor in your layout
-description: Give the editor a bounded height
+description: Give the editor a bounded height, fill the page, and frame the content on load
 ---
 
-## Layout
+This guide sizes `DiagramCanvas` for a panel, a full page or a responsive layout.
 
-The editor fills its container (`height: 100%`). Give it a bounded height with your own class — on a wrapper or on `DiagramCanvas` via `className`:
+## Give it a bounded height
+
+The editor fills its container (`height: 100%`), so its container needs a height. Set one with your own class, on a wrapper or on `DiagramCanvas` through `className`.
 
 ```css
 .diagram-editor-panel {
@@ -17,6 +19,89 @@ The editor fills its container (`height: 100%`). Give it a bounded height with y
 <div className="diagram-editor-panel">
   <DiagramCanvas onChange={save} />
 </div>
+```
 
+```tsx
 <DiagramCanvas className="diagram-editor-panel" onChange={save} />
 ```
+
+`className` goes on the editor's root element, next to its own `scribblesvg-editor` class, and needs `editor.css`. The default `height: 100%` has zero specificity, so any height in your class wins.
+
+If you see the toolbar but no canvas, the container's height is not bounded. A `height: 100%` inside a parent with no set height resolves to the height of the content, and the canvas has none of its own.
+
+## Fill the page
+
+For a full-page editor below a header, give every ancestor a height and let a grid row take the rest of the page.
+
+```css
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.diagram-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+```
+
+```tsx
+<div className="diagram-page">
+  <header>Order flow</header>
+  <DiagramCanvas initialDocument={document} onChange={save} autoFocus />
+</div>
+```
+
+`minmax(0, 1fr)` lets the row shrink below the editor's content, so the page never scrolls. In a flex column, give the editor `flex: 1` for the same result. `autoFocus` is for an editor that is the main thing on the page, so keyboard shortcuts work before the first click.
+
+## Make it responsive
+
+The editor measures its container and follows it as it resizes. When the size changes, the point in the middle of the canvas and the zoom stay the same.
+
+This layout puts the editor beside a preview on wide screens and stacks them on narrow ones.
+
+```css
+.diagram-workspace {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .diagram-workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(320px, 1fr) auto;
+  }
+}
+```
+
+```tsx
+<div className="diagram-workspace">
+  <DiagramCanvas initialDocument={document} onChange={setDocument} />
+  <DiagramRenderer document={document} />
+</div>
+```
+
+The renderer needs no height. It scales its SVG to the width it gets and keeps the diagram's aspect ratio.
+
+## Frame the content on load
+
+A document opens at its saved viewport. Pass `fitOnLoad` to frame all of its content instead, once the editor knows its size.
+
+```tsx
+<DiagramCanvas initialDocument={document} onChange={save} fitOnLoad />
+```
+
+Use it when the editor's size differs from where the diagram was drawn, such as a side panel showing diagrams made on a wide screen. It zooms out until the content fits, but never zooms in past 100%. An empty document opens at the default viewport.
+
+The fitted viewport is part of the document, so `onChange` reports it and an autosave stores it. People can frame the content again at any time with **Zoom to fit** in the zoom card or Shift + 1.
+
+<Cards>
+  <Card title="Colors and themes" href="/docs/guides/colors-and-themes" description="Match the renderer and the editor to your app" />
+  <Card title="Save and load" href="/docs/guides/save-and-load" description="Save diagrams to your API as people edit" />
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" description="Every editor prop" />
+</Cards>
