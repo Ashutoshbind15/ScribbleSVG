@@ -132,6 +132,8 @@ Treat catalog SVG as trusted host input (your bundled pack or admin-curated mark
 
 Use `onChange` to keep the document in sync (e.g. save to your backend). The document is plain JSON from `@scribblesvg/core` — see [Document model](/docs/document-model).
 
+`onChange` fires once when the editor mounts, with the initial document, and then on every change. An inline function is fine: a new one on each render doesn't fire it again.
+
 ## Direct reducer placement
 
 For direct reducer consumers, `PLACE_ELEMENT` adds an element, selects it and
