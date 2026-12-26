@@ -1,8 +1,62 @@
 ---
 title: Seeds
-description: Why a diagram draws the same strokes every time
+description: Why every element carries a seed, and how to keep it stable
 ---
 
-## Seeds
+Every element carries a `seed`, and this page explains what it does and why it must not change.
 
-`generateSeed()` from core creates a new stroke seed. Keeping seeds stable across sessions is what makes the scribble look identical every time you render the same document.
+## What a seed is
+
+The hand-drawn look comes from small random wobbles in each stroke. The seed is the starting value for those wobbles. The same element with the same seed draws exactly the same strokes, every time and everywhere: in the editor, in the renderer, on a server and after a reload.
+
+This is what lets a diagram be plain data. Nothing about its strokes needs to be stored except the seed.
+
+## Make a new seed
+
+`generateSeed` returns a random integer from 1 to 2³¹ − 1:
+
+```ts
+import { generateSeed, type RectangleElement } from "@scribblesvg/core";
+
+const apiGateway: RectangleElement = {
+  id: crypto.randomUUID(),
+  type: "rectangle",
+  seed: generateSeed(),
+  x: 0,
+  y: 0,
+  width: 160,
+  height: 72,
+  text: "API gateway",
+};
+```
+
+It never returns 0. Rough.js, which draws the strokes, treats a seed of 0 as no seed and draws different strokes on every render.
+
+The editor gives every element it creates a new seed. If you build elements in code, call `generateSeed` once per element, or use any fixed integer of 1 or more.
+
+## Keep seeds stable
+
+Once an element has a seed, keep it. Save it with the document and load it back unchanged.
+
+If a seed changes, the element's strokes change too: same shape, different wobble. Giving every element a new seed on each load would make the diagram look slightly different every time someone opens it.
+
+Rectangles, circles, cylinders, diamonds, arrows and lines use the seed. Text, icons, images and freehand strokes don't, but every element still carries one, and validation requires it.
+
+## Copies need new seeds
+
+Two elements with the same seed and the same size draw identical strokes. A copy that keeps its original's seed looks stamped rather than drawn.
+
+The editor's paste handles this for you. Each pasted element gets:
+
+- a new `id`
+- a new seed from `generateSeed`
+- a new `groupId`, shared by the copies of each copied group
+- connector bindings pointed at the pasted copies, or dropped when the bound element wasn't copied
+
+If you copy elements in your own code, do the same: give each copy a new `id` and a new `seed`.
+
+<Cards>
+  <Card title="Editor and renderer" href="/docs/concepts/editor-and-renderer" description="The two components that draw a document" />
+  <Card title="The document" href="/docs/concepts/document" description="What a DiagramDocument holds" />
+  <Card title="Core API" href="/docs/reference/core-api" description="generateSeed and the other core exports" />
+</Cards>

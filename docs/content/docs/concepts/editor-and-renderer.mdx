@@ -1,35 +1,88 @@
 ---
-title: "@scribblesvg/react-utils"
-description: React components for diagram display and editing
+title: Editor and renderer
+description: The two React components, the document they share, and when to use which
 ---
 
-**@scribblesvg/react-utils** provides React surfaces over `@scribblesvg/core`:
+`@scribblesvg/react-utils` has two components that work on the same `DiagramDocument`, and this page explains what each one is for.
 
-- [`DiagramCanvas`](/docs/reference/diagram-canvas) — interactive editor (~72 KB min / ~24 KB gzip)
-- [`DiagramRenderer`](/docs/reference/diagram-renderer) — read-only SVG view (~33 KB min / ~11 KB gzip)
+## The two components
 
-Sizes are for those subpath entries with React external (see [Overview](/docs)).
+- **`DiagramCanvas`** is the editor. People pan, zoom, draw shapes and freehand strokes, connect them with arrows, and edit text. It reports every change through `onChange`.
+- **`DiagramRenderer`** is a read-only view. It draws a document as a single `<svg>`, with no toolbar or other editor controls.
 
-## Install
+Both take the same document and draw the same strokes, because every element carries a [seed](/docs/concepts/seeds). A diagram edited in one place looks the same wherever it is shown.
 
-```bash
-pnpm add @scribblesvg/react-utils @scribblesvg/core
+## One document between them
+
+This component shows a checkout flow read-only, and swaps in the editor while someone edits it:
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { useState } from "react";
+import type { DiagramDocument } from "@scribblesvg/core";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+
+export function CheckoutDiagram({ initial }: { initial: DiagramDocument }) {
+  const [diagram, setDiagram] = useState(initial);
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <section>
+      <button type="button" onClick={() => setEditing(!editing)}>
+        {editing ? "Done" : "Edit diagram"}
+      </button>
+      {editing ? (
+        <div style={{ height: 480 }}>
+          <DiagramCanvas initialDocument={diagram} onChange={setDiagram} autoFocus />
+        </div>
+      ) : (
+        <DiagramRenderer document={diagram} aria-label="Checkout flow" />
+      )}
+    </section>
+  );
+}
 ```
 
-Peer dependencies: React 18 or 19.
+Your app owns the document. The editor reads `initialDocument` once, when it mounts, and keeps its own copy while it is open. `onChange` hands you each new version: once on mount, then after every change. To load a different document into an open editor, give `DiagramCanvas` a new `key` so it mounts again.
 
-## Subpath exports
+The renderer has no state. It draws whatever document you pass it, every render.
 
-| Import | Contents |
+## When to use which
+
+Use the **renderer** wherever people read a diagram: a docs page, a dashboard card, a ticket's detail view, or an export.
+
+- It needs no CSS import, and its colors come from the `colorPreset` and `colors` props.
+- It sizes itself to the content: it fills the width of its container, keeps the diagram's proportions and ignores the saved viewport.
+- It works with server-side rendering, so a page can send the diagram as SVG markup. For Next.js, see [Next.js and server rendering](/docs/guides/nextjs).
+
+Use the **editor** where people change a diagram.
+
+- Import `editor.css` once, and give the editor a bounded height, since it fills its container.
+- Keyboard shortcuts work only while focus is inside the editor. Clicking the canvas focuses it, and the `autoFocus` prop focuses it on mount.
+- The editor entry starts with `"use client"`, so a Next.js server component can import it directly.
+
+A page that only shows diagrams should import only the renderer. It never downloads the editor, which is about three times its size. See [Size](/docs#size).
+
+## Entry points
+
+Import from these subpaths, not from the package root:
+
+| Import | What it holds |
 | --- | --- |
-| `@scribblesvg/react-utils/editor.css` | Built-in styles for `DiagramCanvas` |
-| `@scribblesvg/react-utils/renderer` | `DiagramRenderer`, color presets and helpers |
-| `@scribblesvg/react-utils/editor` | `DiagramCanvas`, toolbar, hooks, hit-testing |
-| `@scribblesvg/react-utils/icons` | `DiagramIcon`, `resolveDiagramIcon`, catalog helpers |
-| `@scribblesvg/react-utils/colors` | `DiagramColors`, `resolveDiagramColors`, presets |
+| `@scribblesvg/react-utils/editor` | `DiagramCanvas` and its props type |
+| `@scribblesvg/react-utils/editor.css` | The editor's styles: toolbar, layout and controls |
+| `@scribblesvg/react-utils/renderer` | `DiagramRenderer`, plus the color presets and types |
+| `@scribblesvg/react-utils/icons` | The `DiagramIcon` catalog type and catalog helpers |
+| `@scribblesvg/react-utils/colors` | `DiagramColors`, `DIAGRAM_COLOR_PRESETS` and `resolveDiagramColors` |
 
-The editor entry also exports lower-level pieces if you want to build your own UI: `useCanvasReducer`, interaction hooks, coordinate utils, hit testing.
+The editor entry also exports the reducer, hooks and helpers the editor is built from, for apps that build their own editor UI. See [Building your own editor UI](/docs/reference/custom-editor-ui).
 
-## License
+Both components need React 18 or 19, which is a peer dependency.
 
-MIT
+<Cards>
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" description="Every prop of the editor" />
+  <Card title="DiagramRenderer" href="/docs/reference/diagram-renderer" description="Every prop of the renderer" />
+  <Card title="Fit the editor in your layout" href="/docs/guides/layout" description="Size the editor inside your page" />
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" description="Turn a document into a file" />
+</Cards>

@@ -1,63 +1,118 @@
 ---
 title: Elements
-description: Element types and the fields they share
+description: The element types, the fields they share, and how connectors, groups and strokes work
 ---
+
+Everything on a diagram is an element, and this page explains the kinds of element and how they relate to each other.
+
+For every field and its type, see [Document format](/docs/reference/document-format).
 
 ## Element types
 
-| Type | Role |
+| Type | What it is for |
 | --- | --- |
-| `rectangle` | Box with optional label |
-| `circle` | Ellipse/circle with optional label |
-| `cylinder` | Database-style cylinder |
-| `diamond` | Decision / flowchart diamond |
-| `icon` | Catalog icon keyed by `iconId` |
-| `text` | Standalone text |
-| `arrow` | Connector with arrowheads |
-| `line` | Straight connector without heads |
-| `freedraw` | Freehand pencil stroke |
+| `rectangle` | A box, such as a service or a step in a flow |
+| `circle` | A circle, such as a start or end point |
+| `cylinder` | A database or other data store |
+| `diamond` | A decision in a flowchart |
+| `icon` | Artwork from your own icon catalog, looked up by `iconId` |
+| `image` | A picture loaded from a URL, a path or a data URI |
+| `text` | Standalone text, such as a title or a note |
+| `arrow` | A connector with an arrowhead at its end |
+| `line` | A connector without arrowheads |
+| `freedraw` | A freehand pencil stroke |
 
-All elements share `id` (UUID) and `seed` (Rough.js determinism). Shapes store geometry (`x`/`y`/`width`/`height` or `cx`/`cy`/`radius`) and optional `text` / `fontSize`. Standalone `text` elements may also store `width` / `height` synced from the editor’s real glyph metrics; when omitted, core falls back to `measureTextSize`.
+## Fields every element has
 
-## Groups
+- `id`: a string that identifies the element within the document. The editor uses UUIDs.
+- `type`: one of the types above.
+- `seed`: a number that fixes the element's hand-drawn strokes. See [Seeds](/docs/concepts/seeds).
+- `groupId`: optional. Elements that share one form a group.
 
-Any element may carry an optional `groupId`. Elements that share one are a group: the editor selects, moves and scales them together.
+## Shapes and labels
 
-```ts
-groupId?: string; // shared by every member; omit when ungrouped
-```
+Rectangles, cylinders, diamonds, icons and images store a box: `x` and `y` for the top-left corner, then `width` and `height`. A diamond is drawn inside its box, touching the middle of each side. Circles store a center, `cx` and `cy`, and a `radius`.
 
-Groups are flat (no nesting), and a `groupId` held by only one element has no effect. Rendering ignores it, so grouping never changes how a document looks.
+Rectangles, circles, cylinders, diamonds and icons can carry a label: optional `text`, centered in the shape, and an optional `fontSize`, 14 by default. A label can span several lines with `\n`.
+
+## Text
+
+A `text` element is text on its own, outside any shape. It stores the top-left corner `x` and `y`, the `text`, and an optional `fontSize`, 16 by default.
+
+It may also store `width` and `height`. The editor fills them in from the text's real size in the browser, and uses them for selection and hit testing. When they are left out, core estimates the size from the font size and character count with `measureTextSize`.
 
 ## Connectors
 
-Arrows and lines use canvas endpoints (`startX`/`startY`/`endX`/`endY`) plus optional bindings:
+Arrows and lines are straight connectors between two points in canvas coordinates: `startX`, `startY`, `endX` and `endY`. An arrow draws its head at the end point.
+
+Each end can also be bound to another element, by id, with `startBinding` and `endBinding`. Leave one out for a free end:
 
 ```ts
-startBinding?: string; // element id, or omit for free-floating
-endBinding?: string;
+import type { ArrowElement } from "@scribblesvg/core";
+
+const checkoutToOrders: ArrowElement = {
+  id: "checkout-to-orders",
+  type: "arrow",
+  seed: 7310,
+  startX: 160,
+  startY: 36,
+  endX: 260,
+  endY: 36,
+  startBinding: "checkout", // the id of the element this end is attached to
+  endBinding: "orders",
+};
 ```
 
-When bound, the editor keeps the endpoint attached to the target shape.
+When a bound element moves or changes size, the editor moves the connector's end with it, to the edge of that element. Connectors can bind to shapes, icons, images and text. They don't bind to other connectors or to freehand strokes.
+
+The renderer draws connectors from their stored points as they are. If you build a document in code, set the points where you want the ends to appear.
 
 ## Freehand strokes
 
-Pencil strokes store their points in canvas coordinates:
+The pencil tool makes `freedraw` elements. A stroke stores its `points` in canvas coordinates, as `[x, y]` pairs. It needs at least one point, and a single point draws a dot:
 
 ```ts
-points: [number, number][]; // at least one; a single point is a dot
+import type { FreedrawElement } from "@scribblesvg/core";
+
+const underline: FreedrawElement = {
+  id: "underline",
+  type: "freedraw",
+  seed: 5150,
+  points: [[0, 90], [40, 94], [90, 92], [140, 96]],
+};
 ```
 
-Core draws them as one smooth path: curved where the stroke flows, with sharp joins where it turns hard. Strokes have no label and connectors don't bind to them.
+Core draws the points as one smooth path: curved where the stroke flows, with sharp joins where it turns hard. Strokes have no label, and connectors don't bind to them.
 
-The points are stored as drawn, after the editor's smoothing, so a stroke renders the same everywhere and nothing is smoothed again at render time.
+The points are stored as drawn, after the editor's smoothing. Nothing is smoothed again when the stroke is drawn, so it looks the same everywhere.
 
 ## Icons
 
-Icon elements store only `iconId`. Pass a matching `icons` catalog to `DiagramCanvas` / `DiagramRenderer` so artwork resolves. Unresolved ids render a dashed “Missing icon” placeholder.
+An `icon` element stores only an `iconId`. The artwork comes from the `icons` catalog you pass to the editor and the renderer, so pass the same catalog to both. An id with no match in the catalog draws as a dashed "Missing icon" placeholder.
 
-Treat catalog SVG as trusted host input. Diagram JSON cannot carry SVG markup, so normal save/load is not an XSS path — do not put end-user-uploaded SVG strings into `icons` without sanitizing first.
+The catalog's SVG markup is trusted input from your app. A diagram document can't carry SVG markup, so saving and loading documents is not a way to inject script. Don't put SVG that your users uploaded into the catalog without sanitizing it first. See [Icons](/docs/guides/icons).
 
 ## Images
 
-An `image` element stores a source URL or path, its box (`x`, `y`, `width`, `height`), intrinsic `naturalWidth` and `naturalHeight`, and optional `alt` text. Images can be bound to connectors.
+An `image` element stores a `src`, its box, its intrinsic size in `naturalWidth` and `naturalHeight`, and optional `alt` text. Connectors can bind to images. Validation accepts only some kinds of `src`; see [The document](/docs/concepts/document#what-validation-checks) and [Images](/docs/guides/images).
+
+## Groups
+
+Any element may carry an optional `groupId`. Elements that share one are a group: the editor selects, moves and scales them together. Leave it out on elements that aren't grouped.
+
+```ts
+import type { DiagramElement } from "@scribblesvg/core";
+
+const paymentService: DiagramElement[] = [
+  { id: "payments", type: "rectangle", seed: 2207, x: 0, y: 0, width: 160, height: 72, text: "Payments", groupId: "payment-service" },
+  { id: "ledger", type: "cylinder", seed: 3391, x: 20, y: 110, width: 120, height: 80, text: "Ledger", groupId: "payment-service" },
+];
+```
+
+Groups are flat, with no groups inside groups. A `groupId` that only one element has does nothing. The renderer ignores groups, so grouping never changes how a diagram looks. Pasting a copied group gives the copy a new `groupId` of its own.
+
+<Cards>
+  <Card title="Seeds" href="/docs/concepts/seeds" description="Why every element carries a seed" />
+  <Card title="Editor and renderer" href="/docs/concepts/editor-and-renderer" description="The two components that work on a document" />
+  <Card title="Document format" href="/docs/reference/document-format" description="Every field of every element type" />
+</Cards>
