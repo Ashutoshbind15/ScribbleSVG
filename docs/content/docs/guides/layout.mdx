@@ -1,0 +1,22 @@
+---
+title: Fit the editor in your layout
+description: Give the editor a bounded height
+---
+
+## Layout
+
+The editor fills its container (`height: 100%`). Give it a bounded height with your own class — on a wrapper or on `DiagramCanvas` via `className`:
+
+```css
+.diagram-editor-panel {
+  height: 600px;
+}
+```
+
+```tsx
+<div className="diagram-editor-panel">
+  <DiagramCanvas onChange={save} />
+</div>
+
+<DiagramCanvas className="diagram-editor-panel" onChange={save} />
+```

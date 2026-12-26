@@ -3,11 +3,13 @@
   "pages": [
     "index",
     "getting-started",
-    "document-model",
-    "core",
-    "react-utils",
-    "editor",
-    "renderer",
+    "---Concepts---",
+    "...concepts",
+    "---Guides---",
+    "...guides",
+    "---Reference---",
+    "...reference",
+    "---Releases---",
     "changelog"
   ]
 }

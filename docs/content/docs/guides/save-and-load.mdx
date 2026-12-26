@@ -1,0 +1,10 @@
+---
+title: Save and load
+description: Keep a diagram in sync with your backend
+---
+
+## Persistence
+
+Use `onChange` to keep the document in sync (e.g. save to your backend). The document is plain JSON from `@scribblesvg/core` — see [Document model](/docs/concepts/document).
+
+`onChange` fires once when the editor mounts, with the initial document, and then on every change. An inline function is fine: a new one on each render doesn't fire it again.

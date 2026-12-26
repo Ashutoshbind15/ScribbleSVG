@@ -1,0 +1,50 @@
+---
+title: Building your own editor UI
+description: Reducer actions and interaction helpers for custom editor UIs
+---
+
+## Direct reducer placement
+
+For direct reducer consumers, `PLACE_ELEMENT` adds an element, selects it and
+switches to the select tool in one undoable transition. With `select: false` it
+clears the selection and keeps the tool instead, as the pencil does for each
+stroke. `INSERT_IMAGE` shares
+that placement logic after fitting and validating the image.
+`SELECT_ELEMENT` selects an existing id and switches tools without changing
+the document or adding history. Creation and subsequent size/text updates can
+share a `BEGIN_HISTORY` / `END_HISTORY` group. `CANCEL_HISTORY` drops an open group
+instead: the elements and selection go back to how they were at
+`BEGIN_HISTORY`, and no undo step is left.
+
+## Direct interaction helpers
+
+`DiagramCanvas` owns drag and resize sessions in its `Gesture`. Direct consumers
+should replace the removed `useElementDrag` and `useElementResize` hooks with
+the pure helpers exported from `@scribblesvg/react-utils/editor`:
+
+- `startDrag(elements, ids, point)` returns a `DragSession`; `dragPatches(session, point)` computes position patches from its original snapshots.
+- `startResize(elements, id, handle, point)` and `startGroupScale(elements, ids, handle, point)` return a `ResizeSession`, or `null` when the target is unavailable.
+- `resizePatches(session, point, freeAspect, measureText)` computes size patches; `freeAspect` defaults to false. The optional fourth argument measures text with your host's font; the default uses core text metrics.
+
+Store a drag session in `{ type: "dragging", ...session, pendingEdit: null, pointerId }`
+or a resize session in `{ type: "resizing", ...session, pointerId }`, where
+`pointerId` is the pressing event's. Dispatch `BEGIN_HISTORY` on start,
+`UPDATE_ELEMENTS` with the patches and `reanchor: true` on moves from that
+pointer, `END_HISTORY` on its release, and `CANCEL_HISTORY` on Escape,
+`pointercancel` or lost pointer capture. Bound connectors
+are re-anchored in the same reducer transition; release needs no extra
+endpoint updates. The exported `Gesture`, `DragSession` and `ResizeSession`
+types describe the stored data; `isDragging` and `isResizing` are replaced by
+checking the gesture's `type`.
+
+## Direct connector previews
+
+`useArrowCreation(elements, dispatch, snapThreshold?)` derives its preview from
+the current elements and stored start, pointer and Shift inputs. Existing
+`arrowStart`, `previewStart`, `previewEnd`, `handleArrowClick`,
+`updatePreview` and `cancelArrow` returns remain available; `setShiftSnap(boolean)`
+updates the constraint without moving the pointer. The optional third argument
+supplies the current canvas-space snapping threshold (for example, screen
+pixels divided by zoom); without it, the latest `updatePreview` threshold is
+used. Direct consumers should cancel creation when leaving connector tools,
+as `useCanvasInteraction` does.

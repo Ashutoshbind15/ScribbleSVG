@@ -1,0 +1,18 @@
+---
+title: The document
+description: DiagramDocument and how it is validated
+---
+
+A diagram is a plain JSON object: `DiagramDocument`. Save it, load it, and both the editor and renderer produce the same scribble strokes because each element carries a deterministic `seed`.
+
+## Document
+
+```ts
+type DiagramDocument = {
+  version: 1;
+  elements: DiagramElement[];
+  viewport: { x: number; y: number; zoom: number };
+};
+```
+
+Use `EMPTY_DOCUMENT` from `@scribblesvg/core` as a starting point. Validate untrusted JSON with `parseDiagramDocument` / `isDiagramDocument`.

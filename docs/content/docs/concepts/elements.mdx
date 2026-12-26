@@ -1,21 +1,7 @@
 ---
-title: Document model
-description: DiagramDocument shape, elements, and serialization
+title: Elements
+description: Element types and the fields they share
 ---
-
-A diagram is a plain JSON object: `DiagramDocument`. Save it, load it, and both the editor and renderer produce the same scribble strokes because each element carries a deterministic `seed`.
-
-## Document
-
-```ts
-type DiagramDocument = {
-  version: 1;
-  elements: DiagramElement[];
-  viewport: { x: number; y: number; zoom: number };
-};
-```
-
-Use `EMPTY_DOCUMENT` from `@scribblesvg/core` as a starting point. Validate untrusted JSON with `parseDiagramDocument` / `isDiagramDocument`.
 
 ## Element types
 
@@ -71,10 +57,6 @@ The points are stored as drawn, after the editor's smoothing, so a stroke render
 Icon elements store only `iconId`. Pass a matching `icons` catalog to `DiagramCanvas` / `DiagramRenderer` so artwork resolves. Unresolved ids render a dashed “Missing icon” placeholder.
 
 Treat catalog SVG as trusted host input. Diagram JSON cannot carry SVG markup, so normal save/load is not an XSS path — do not put end-user-uploaded SVG strings into `icons` without sanitizing first.
-
-## Seeds
-
-`generateSeed()` from core creates a new stroke seed. Keeping seeds stable across sessions is what makes the scribble look identical every time you render the same document.
 
 ## Images
 

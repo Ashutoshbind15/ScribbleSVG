@@ -1,0 +1,14 @@
+---
+title: Icons
+description: Supply icon artwork to the editor and renderer
+---
+
+## Icons
+
+Documents store only `iconId` on icon elements. Pass the matching `icons` array so artwork can resolve. Unresolved ids render a dashed “Missing icon” placeholder.
+
+Treat catalog SVG as trusted host input (your bundled pack or admin-curated markup). Do not put end-user-uploaded SVG strings into `icons` without sanitizing first.
+
+## Icons
+
+Same catalog model as the editor: pass `icons` so `iconId` values resolve. Missing icons show a dashed placeholder.
