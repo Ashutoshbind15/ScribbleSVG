@@ -102,7 +102,7 @@ export function getElementBounds(el: DiagramElement): Bounds {
 }
 
 /**
- * Bounding box of all elements combined (for auto-fit in portfolio renderer).
+ * Bounding box of all elements combined (for auto-fit).
  * Returns null if the array is empty.
  */
 export function getContentBounds(elements: DiagramElement[]): Bounds | null {
