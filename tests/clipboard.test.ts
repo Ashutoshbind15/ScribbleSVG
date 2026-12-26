@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { RectangleElement } from "@scribblesvg/core";
 import {
   PASTE_OFFSET,
+  clipboardWriteNotice,
   cloneElementsForPaste,
   nextPaste,
   parseClipboard,
@@ -55,4 +56,17 @@ test("clipboard text that isn't copied elements pastes nothing", () => {
   ]) {
     assert.equal(parseClipboard(text), null, text);
   }
+});
+
+test("a clipboard write the browser accepted shows no notice", () => {
+  assert.equal(clipboardWriteNotice("copy", true), null);
+  assert.equal(clipboardWriteNotice("cut", true), null);
+});
+
+test("a refused cut points to Undo, a refused copy doesn't", () => {
+  const copy = clipboardWriteNotice("copy", false);
+  const cut = clipboardWriteNotice("cut", false);
+  assert.ok(copy && cut);
+  assert.doesNotMatch(copy, /undo/i);
+  assert.match(cut, /undo/i);
 });

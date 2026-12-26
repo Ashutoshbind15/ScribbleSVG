@@ -92,4 +92,4 @@ export {
   serializeClipboard,
   parseClipboard,
 } from "./clipboard";
-export type { ClipboardPayload } from "./clipboard";
+export type { ClipboardPayload, ClipboardWriteAction } from "./clipboard";
