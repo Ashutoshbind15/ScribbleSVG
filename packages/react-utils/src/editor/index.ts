@@ -1,3 +1,5 @@
+"use client";
+
 // Canvas components
 export { DiagramCanvas } from "./DiagramCanvas.js";
 export type { DiagramCanvasProps } from "./DiagramCanvas.js";

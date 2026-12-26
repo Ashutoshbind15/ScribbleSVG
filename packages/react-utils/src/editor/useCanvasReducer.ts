@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useReducer, type Dispatch } from "react";
 import {
   EMPTY_DOCUMENT,
   getContentBounds,
@@ -479,7 +479,7 @@ const INITIAL_STATE: CanvasState = {
 export function useCanvasReducer(
   initialDoc?: DiagramDocument,
   { fitOnLoad = false }: { fitOnLoad?: boolean } = {},
-) {
+): [CanvasState, Dispatch<CanvasAction>] {
   return useReducer(canvasReducer, {
     ...INITIAL_STATE,
     document: initialDoc ?? EMPTY_DOCUMENT,
