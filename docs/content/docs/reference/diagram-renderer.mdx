@@ -1,16 +1,28 @@
 ---
 title: DiagramRenderer
-description: Read-only SVG output for a DiagramDocument
+description: Every prop of the read-only SVG component
 ---
 
-`DiagramRenderer` turns a `DiagramDocument` into a single `<svg>`. Wrap and style it in your own markup. No CSS import required.
+This page lists every prop of `DiagramRenderer`, which draws a `DiagramDocument` as one read-only `<svg>`.
+
+## Import
+
+`DiagramRenderer` needs no CSS import. Wrap and style it in your own markup.
+
+```tsx
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+```
+
+## Example
+
+This card shows a saved order flow with dark strokes and text.
 
 ```tsx
 import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
 import type { DiagramDocument } from "@scribblesvg/core";
 import type { DiagramIcon } from "@scribblesvg/react-utils/icons";
 
-function Preview({
+export function OrderFlowCard({
   document,
   icons,
 }: {
@@ -18,14 +30,59 @@ function Preview({
   icons?: DiagramIcon[];
 }) {
   return (
-    <article className="my-site-card">
+    <article className="order-flow-card">
       <DiagramRenderer
         document={document}
         icons={icons}
         colors={{ stroke: "#111", text: "#111" }}
-        className="w-full"
+        aria-label="Order flow"
       />
     </article>
   );
 }
 ```
+
+## Props
+
+Only `document` is required.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `document` | `DiagramDocument` | required | The document to draw. |
+| `icons` | `DiagramIcon[]` | none | Icon catalog. `icon` elements find their artwork here by `iconId`; an id with no match draws a dashed "Missing icon" placeholder. |
+| `colorPreset` | `"inherit" \| "light" \| "dark" \| "darkBlue"` | `"inherit"` | Built-in palette to start from. `"inherit"` follows the surrounding text color. |
+| `colors` | `Partial<DiagramColors>` | none | Colors that override the preset: `stroke`, `fill`, `text` and `mutedTextOpacity`. |
+| `forExport` | `boolean` | `false` | Draws images straight away, without loading or error placeholders, for serializing or exporting the SVG. |
+| `className` | `string` | none | Class on the `<svg>`. |
+| `style` | `CSSProperties` | none | Inline styles on the `<svg>`, applied after the built-in ones. |
+| `aria-label` | `string` | `"Diagram"` | Accessible name of the `<svg>`, which has `role="img"`. |
+
+## Output
+
+- The `<svg>` is `100%` wide, and its height follows the diagram's aspect ratio.
+- The view frames all elements with 24 px of padding around them. The document's saved viewport is not used.
+- An empty document draws the words "Empty diagram" at `mutedTextOpacity`.
+- Each element is drawn inside a `<g>` with a `data-element-id` attribute holding its `id`.
+
+## Other exports
+
+The renderer entry also exports its props type, the color helpers for building your own palette, and the icon type.
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `DiagramRendererProps` | type | The props of `DiagramRenderer`. |
+| `DIAGRAM_COLOR_PRESETS` | constant | The four built-in palettes, keyed by preset name. |
+| `DEFAULT_DIAGRAM_COLORS` | constant | The `inherit` palette. |
+| `resolveDiagramColors(options?)` | function | Merges `{ preset?, colors? }` into a complete `DiagramColors`. |
+| `DiagramColors` | type | `{ stroke: string; fill: string; text: string; mutedTextOpacity: number }` |
+| `DiagramColorPreset` | type | `"inherit" \| "light" \| "dark" \| "darkBlue"` |
+| `ResolveDiagramColorsOptions` | type | `{ preset?: DiagramColorPreset; colors?: Partial<DiagramColors> }` |
+| `DiagramIcon` | type | An icon catalog entry. |
+
+The same color exports are available from `@scribblesvg/react-utils/colors`. [Colors and themes](/docs/guides/colors-and-themes) shows them in use.
+
+<Cards>
+  <Card title="Colors and themes" href="/docs/guides/colors-and-themes" />
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" />
+  <Card title="Editor interactions" href="/docs/reference/editor-interactions" />
+</Cards>
