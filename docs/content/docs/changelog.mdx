@@ -19,6 +19,14 @@ Fixes:
 - `DiagramCanvas` no longer calls `onChange` again when it gets a new `onChange` function. An inline `onChange` that updates parent state used to fire on every parent render, and could loop. It still fires once on mount with the initial document, then on every document change.
 - The text size grip follows only the pointer that grabbed it, ends its drag when the browser takes the pointer away, and closes its undo step if the text is deleted or the editor closes mid-drag. Undo and redo no longer stay blocked after any of these.
 
+Gestures can't get stuck:
+
+- A drag, resize, group scale, shape or icon drag-out, pencil stroke, marquee or pan follows only the pointer that started it. A second finger, a palm or a pen beside a touch is ignored until it ends.
+- **Escape** now cancels any gesture in progress, not only a marquee or a pencil stroke. A drag, resize, group scale or shape drag-out puts the elements and selection back as they were at the press and leaves no undo step.
+- When the browser takes the pointer away (`pointercancel` or lost pointer capture), the gesture is cancelled the same way instead of staying active. A release that never arrives is caught by the next press from that pointer or by a mouse move with no button held. That press only cancels; it doesn't start a new gesture from the stale state.
+- A press and release within one frame always completes: a quick click with a shape tool places one shape as one undo step.
+- **Behaviour change for embedders:** every active `Gesture` now carries the `pointerId` that started it, and the `cancelled` gesture type is gone (a cancelled gesture goes straight back to `none`). `useCanvasInteraction` returns a new `handlePointerCancel`; wire it to `onPointerCancel` and `onLostPointerCapture` on the canvas SVG.
+
 Freehand pencil:
 
 - New **pencil** tool in the editor toolbar. Each press-drag draws one stroke, and the tool stays active between strokes. Like dragging out a shape, the stroke is in the document from the press and `onChange` fires as it grows; it is one undo step.

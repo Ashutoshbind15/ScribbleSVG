@@ -136,6 +136,7 @@ export function DiagramCanvas({
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handlePointerCancel,
     handleDoubleClick,
     handleResizeHandlePointerDown,
     handleConnectionPointPointerDown,
@@ -572,6 +573,8 @@ export function DiagramCanvas({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handlePointerCancel}
           onDoubleClick={handleDoubleClick}
         >
           {/* Elements in array order (first = bottom, last = top) */}
