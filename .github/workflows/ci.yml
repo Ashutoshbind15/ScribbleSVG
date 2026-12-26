@@ -22,3 +22,4 @@ jobs:
       - run: pnpm build:packages
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node scripts/pack-smoke.mjs
