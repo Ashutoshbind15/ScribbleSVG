@@ -15,6 +15,7 @@ Package versions in this monorepo (see each package’s `package.json` for the s
 
 Fixes:
 
+- The built packages now load in plain Node ESM, not only through bundlers: every relative import in `dist` carries its `.js` extension.
 - `generateSeed()` never returns 0. Rough.js treats a seed of 0 as unseeded, so an element that drew it would have looked different on every render. Seeds are now integers from 1 to 2³¹ − 1.
 - `DiagramCanvas` no longer calls `onChange` again when it gets a new `onChange` function. An inline `onChange` that updates parent state used to fire on every parent render, and could loop. It still fires once on mount with the initial document, then on every document change.
 - The text size grip follows only the pointer that grabbed it, ends its drag when the browser takes the pointer away, and closes its undo step if the text is deleted or the editor closes mid-drag. Undo and redo no longer stay blocked after any of these.

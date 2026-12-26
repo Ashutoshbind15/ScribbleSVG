@@ -7,8 +7,8 @@ import {
   type Bounds,
   type DiagramElement,
 } from "@scribblesvg/core";
-import type { HandlePosition } from "./hit-test";
-import { measureDomTextSize } from "./measureDomText";
+import type { HandlePosition } from "./hit-test.js";
+import { measureDomTextSize } from "./measureDomText.js";
 
 /** Smallest box edge a shape may shrink to during a group scale. */
 const MIN_SHAPE_SIZE = 20;

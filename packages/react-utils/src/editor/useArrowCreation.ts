@@ -9,11 +9,11 @@ import {
   resolveConnectorTarget,
   type ConnectorKind,
   type ConnectorPoint,
-} from "./connector-targeting";
-import type { ConnectionPointHit } from "./hit-test";
-import type { CanvasAction } from "./useCanvasReducer";
+} from "./connector-targeting.js";
+import type { ConnectionPointHit } from "./hit-test.js";
+import type { CanvasAction } from "./useCanvasReducer.js";
 
-export type { ConnectorKind } from "./connector-targeting";
+export type { ConnectorKind } from "./connector-targeting.js";
 export type ArrowStartState = ConnectorPoint;
 
 export function useArrowCreation(

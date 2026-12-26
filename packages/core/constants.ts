@@ -1,4 +1,4 @@
-import type { Viewport, DiagramDocument } from "./types";
+import type { Viewport, DiagramDocument } from "./types.js";
 
 export const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
 

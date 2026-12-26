@@ -1,15 +1,15 @@
 // Canvas components
-export { DiagramCanvas } from "./DiagramCanvas";
-export type { DiagramCanvasProps } from "./DiagramCanvas";
-export { Toolbar } from "./Toolbar";
-export { ElementRenderer } from "./ElementRenderer";
-export { SelectionOverlay } from "./SelectionOverlay";
-export { MarqueeOverlay } from "./MarqueeOverlay";
-export { ResizeHandles } from "./ResizeHandles";
-export { ArrowPreview } from "./ArrowPreview";
-export { TextRenderer } from "./TextRenderer";
-export { InlineTextEditor } from "./InlineTextEditor";
-export type { EditingTarget } from "./InlineTextEditor";
+export { DiagramCanvas } from "./DiagramCanvas.js";
+export type { DiagramCanvasProps } from "./DiagramCanvas.js";
+export { Toolbar } from "./Toolbar.js";
+export { ElementRenderer } from "./ElementRenderer.js";
+export { SelectionOverlay } from "./SelectionOverlay.js";
+export { MarqueeOverlay } from "./MarqueeOverlay.js";
+export { ResizeHandles } from "./ResizeHandles.js";
+export { ArrowPreview } from "./ArrowPreview.js";
+export { TextRenderer } from "./TextRenderer.js";
+export { InlineTextEditor } from "./InlineTextEditor.js";
+export type { EditingTarget } from "./InlineTextEditor.js";
 
 // Icons catalog
 export type {
@@ -17,28 +17,28 @@ export type {
   IconRenderMode,
   ParsedIconSvg,
   CatalogPartition,
-} from "../icons";
+} from "../icons.js";
 export {
   resolveDiagramIcon,
   getIconRenderMode,
   partitionIconCatalog,
   parseIconSvg,
-} from "../icons";
+} from "../icons.js";
 
 // State management
-export { useCanvasReducer, canvasReducer } from "./useCanvasReducer";
+export { useCanvasReducer, canvasReducer } from "./useCanvasReducer.js";
 export type {
   CanvasState,
   CanvasAction,
   ToolType,
   HistorySnapshot,
-} from "./useCanvasReducer";
+} from "./useCanvasReducer.js";
 
 // Coordinate utilities
-export { screenToCanvas, canvasToScreen, getViewBox } from "./coordinate-utils";
+export { screenToCanvas, canvasToScreen, getViewBox } from "./coordinate-utils.js";
 
 // Zoom
-export { MIN_ZOOM, MAX_ZOOM, fitViewport } from "./zoom";
+export { MIN_ZOOM, MAX_ZOOM, fitViewport } from "./zoom.js";
 
 // Hit testing
 export {
@@ -60,28 +60,28 @@ export {
   getElementsBounds,
   CORNER_HANDLES,
   HANDLE_CURSORS,
-} from "./hit-test";
+} from "./hit-test.js";
 export {
   computeGroupScale,
   getGroupScalePatches,
   getMinGroupScale,
   getScaleAnchor,
-} from "./group-scale";
+} from "./group-scale.js";
 export type {
   HandlePosition,
   HandleInfo,
   MarqueeSelectionResult,
-} from "./hit-test";
+} from "./hit-test.js";
 
 // Interaction hooks
-export { useCanvasInteraction } from "./useCanvasInteraction";
-export { startDrag, dragPatches } from "./drag";
-export type { DragSession } from "./drag";
-export { startResize, startGroupScale, resizePatches } from "./resize";
-export type { ResizeSession } from "./resize";
-export type { Gesture } from "./gesture";
-export { useArrowCreation } from "./useArrowCreation";
-export type { ConnectorKind, ArrowStartState } from "./useArrowCreation";
+export { useCanvasInteraction } from "./useCanvasInteraction.js";
+export { startDrag, dragPatches } from "./drag.js";
+export type { DragSession } from "./drag.js";
+export { startResize, startGroupScale, resizePatches } from "./resize.js";
+export type { ResizeSession } from "./resize.js";
+export type { Gesture } from "./gesture.js";
+export { useArrowCreation } from "./useArrowCreation.js";
+export type { ConnectorKind, ArrowStartState } from "./useArrowCreation.js";
 
 // Clipboard
 export {
@@ -91,5 +91,5 @@ export {
   translateElement,
   serializeClipboard,
   parseClipboard,
-} from "./clipboard";
-export type { ClipboardPayload, ClipboardWriteAction } from "./clipboard";
+} from "./clipboard.js";
+export type { ClipboardPayload, ClipboardWriteAction } from "./clipboard.js";

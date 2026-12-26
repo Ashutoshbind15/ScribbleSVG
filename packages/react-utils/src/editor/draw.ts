@@ -1,5 +1,5 @@
 import type { DiagramElement, FreedrawElement } from "@scribblesvg/core";
-import { createStroke, type Stroke } from "./stroke-smoothing";
+import { createStroke, type Stroke } from "./stroke-smoothing.js";
 
 type Point = { x: number; y: number };
 

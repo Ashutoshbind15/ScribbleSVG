@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import { parseIconSvg, type DiagramIcon } from "../icons";
-import type { ToolType } from "./useCanvasReducer";
+import { parseIconSvg, type DiagramIcon } from "../icons.js";
+import type { ToolType } from "./useCanvasReducer.js";
 import {
   ArrowIcon,
   CircleIcon,
@@ -14,7 +14,7 @@ import {
   SmoothingIcon,
   TextIcon,
   type ToolbarIconProps,
-} from "./toolbarIcons";
+} from "./toolbarIcons.js";
 
 interface ToolbarProps {
   /** When set, shows an Image button that calls it. */

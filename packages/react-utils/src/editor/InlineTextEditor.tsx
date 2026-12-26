@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import { measureDomTextSize } from "./measureDomText";
+import { measureDomTextSize } from "./measureDomText.js";
 
 /**
  * Editing target: which element and what kind of text is being edited.

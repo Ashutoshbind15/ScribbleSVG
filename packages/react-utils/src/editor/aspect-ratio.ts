@@ -1,5 +1,5 @@
 import type { Bounds } from "@scribblesvg/core";
-import type { HandlePosition } from "./hit-test";
+import type { HandlePosition } from "./hit-test.js";
 
 /** Corner handles change both axes, so they can scale an element uniformly. */
 export function isCornerHandle(handle: HandlePosition): boolean {

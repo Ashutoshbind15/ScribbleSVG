@@ -2,10 +2,10 @@ import type {
   BindableElement,
   DiagramElement,
   DiamondElement,
-} from "./types";
-import { isBindable } from "./types";
-import { DEFAULT_TEXT_FONT_SIZE } from "./constants";
-import { getStrokeBounds } from "./freedraw";
+} from "./types.js";
+import { isBindable } from "./types.js";
+import { DEFAULT_TEXT_FONT_SIZE } from "./constants.js";
+import { getStrokeBounds } from "./freedraw.js";
 
 // ── Bounding boxes ──
 

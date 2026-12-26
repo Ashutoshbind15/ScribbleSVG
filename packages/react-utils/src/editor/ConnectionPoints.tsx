@@ -4,7 +4,7 @@ import {
   isBindable,
   type DiagramElement,
 } from "@scribblesvg/core";
-import type { ConnectionPointHit } from "./hit-test";
+import type { ConnectionPointHit } from "./hit-test.js";
 
 interface ConnectionPointsProps {
   elements: DiagramElement[];

@@ -6,9 +6,7 @@
     "declarationMap": true,
     "sourceMap": true,
     "outDir": "dist",
-    "rootDir": ".",
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
+    "rootDir": "."
   },
   "include": ["./*.ts"]
 }

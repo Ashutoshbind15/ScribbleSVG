@@ -17,7 +17,7 @@ import {
   type TextElement,
   type Viewport,
 } from "@scribblesvg/core";
-import { screenToCanvas } from "./coordinate-utils";
+import { screenToCanvas } from "./coordinate-utils.js";
 import {
   CORNER_HANDLES,
   getGroupSelectionBounds,
@@ -28,8 +28,8 @@ import {
   hitTestResizeHandle,
   hitTestConnectionPoint,
   resolveMarqueeSelection,
-} from "./hit-test";
-import type { HandlePosition, ConnectionPointHit } from "./hit-test";
+} from "./hit-test.js";
+import type { HandlePosition, ConnectionPointHit } from "./hit-test.js";
 import {
   clickEditTarget,
   closeGestureHistory,
@@ -47,16 +47,16 @@ import {
   type Gesture,
   type GestureEnd,
   type PendingEdit,
-} from "./gesture";
-import { startDraw, drawPatch } from "./draw";
-import { startDrag, dragPatches } from "./drag";
-import { startResize, startGroupScale, resizePatches } from "./resize";
-import { useArrowCreation } from "./useArrowCreation";
-import type { CanvasAction, ToolType, CanvasState } from "./useCanvasReducer";
-import type { EditingTarget } from "./InlineTextEditor";
-import { measureDomTextSize } from "./measureDomText";
-import { stepFontSize } from "./text-size";
-import { resolveDiagramIcon, type DiagramIcon } from "../icons";
+} from "./gesture.js";
+import { startDraw, drawPatch } from "./draw.js";
+import { startDrag, dragPatches } from "./drag.js";
+import { startResize, startGroupScale, resizePatches } from "./resize.js";
+import { useArrowCreation } from "./useArrowCreation.js";
+import type { CanvasAction, ToolType, CanvasState } from "./useCanvasReducer.js";
+import type { EditingTarget } from "./InlineTextEditor.js";
+import { measureDomTextSize } from "./measureDomText.js";
+import { stepFontSize } from "./text-size.js";
+import { resolveDiagramIcon, type DiagramIcon } from "../icons.js";
 import {
   cloneElementsForPaste,
   collectCopyElements,
@@ -66,8 +66,8 @@ import {
   serializeClipboard,
   type ClipboardWriteAction,
   type PasteRun,
-} from "./clipboard";
-import { expandToGroups, isWholeGroupSelected } from "./groups";
+} from "./clipboard.js";
+import { expandToGroups, isWholeGroupSelected } from "./groups.js";
 
 // ── Default element sizes ──
 const DEFAULT_RECT_SIZE = { width: 150, height: 80 };

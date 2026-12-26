@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { CloseIcon, KeyboardIcon } from "./toolbarIcons";
-import { helpRows } from "./keymap";
+import { CloseIcon, KeyboardIcon } from "./toolbarIcons.js";
+import { helpRows } from "./keymap.js";
 
 function renderKeys(keys: string[], idPrefix: string) {
   return keys.map((key) => <kbd key={`${idPrefix}-${key}`}>{key}</kbd>);

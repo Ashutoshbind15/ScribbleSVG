@@ -10,7 +10,7 @@ import {
   type DiagramElement,
   type FreedrawElement,
 } from "@scribblesvg/core";
-import { expandToGroups } from "./groups";
+import { expandToGroups } from "./groups.js";
 
 /**
  * Hit-test threshold for connectors (distance in canvas-space pixels).

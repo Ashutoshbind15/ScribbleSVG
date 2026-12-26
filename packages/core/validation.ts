@@ -3,7 +3,7 @@ import type {
   DiagramElement,
   ElementType,
   Viewport,
-} from "./types";
+} from "./types.js";
 
 type Fields = Record<string, unknown>;
 

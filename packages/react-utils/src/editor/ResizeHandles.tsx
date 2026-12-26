@@ -4,8 +4,8 @@ import {
   type Bounds,
   type DiagramElement,
 } from "@scribblesvg/core";
-import { getResizeHandleBounds, getResizeHandles, HANDLE_CURSORS } from "./hit-test";
-import type { HandlePosition } from "./hit-test";
+import { getResizeHandleBounds, getResizeHandles, HANDLE_CURSORS } from "./hit-test.js";
+import type { HandlePosition } from "./hit-test.js";
 
 interface ResizeHandlesProps {
   /** Element whose bounding box gets handles; ignored when `bounds` is set */

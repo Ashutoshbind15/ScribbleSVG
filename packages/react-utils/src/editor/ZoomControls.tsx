@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FitIcon } from "./toolbarIcons";
+import { FitIcon } from "./toolbarIcons.js";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -7,7 +7,7 @@ import {
   snapZoomToHundred,
   stepZoom,
   zoomToSliderPosition,
-} from "./zoom";
+} from "./zoom.js";
 
 interface ZoomControlsProps {
   zoom: number;

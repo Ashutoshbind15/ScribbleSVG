@@ -7,10 +7,10 @@ import {
   isLabeledShape,
   type DiagramElement,
 } from "@scribblesvg/core";
-import type { DiagramIcon } from "../icons";
-import { IconArtwork } from "./IconArtwork";
-import { ImageArtwork } from "./ImageArtwork";
-import { TextRenderer } from "./TextRenderer";
+import type { DiagramIcon } from "../icons.js";
+import { IconArtwork } from "./IconArtwork.js";
+import { ImageArtwork } from "./ImageArtwork.js";
+import { TextRenderer } from "./TextRenderer.js";
 
 interface ElementRendererProps {
   element: DiagramElement;
