@@ -1,39 +1,58 @@
 # ScribbleSVG
 
-A lightweight, low-dependency SVG toolkit for basic diagrams and sketches with a hand-drawn scribble style.
+A small React library for hand-drawn SVG diagrams: an editor your users draw in, and a renderer that shows the result.
+
+## Install
+
+```bash
+pnpm add @scribblesvg/core @scribblesvg/react-utils
+```
+
+React 18 or 19 is a peer dependency.
+
+## Example
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { useState } from "react";
+import { EMPTY_DOCUMENT, type DiagramDocument } from "@scribblesvg/core";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+
+export default function App() {
+  const [diagram, setDiagram] = useState<DiagramDocument>(EMPTY_DOCUMENT);
+
+  return (
+    <>
+      <div style={{ height: 480 }}>
+        <DiagramCanvas initialDocument={diagram} onChange={setDiagram} />
+      </div>
+      <DiagramRenderer document={diagram} aria-label="Diagram preview" />
+    </>
+  );
+}
+```
+
+The editor reports the whole diagram as a plain JSON `DiagramDocument` on every change. Save it anywhere, and it renders the same wherever you show it.
 
 ## Packages
 
-| Package | Description |
+| Package | What it holds |
 | --- | --- |
-| **[@scribblesvg/core](https://github.com/Ashutoshbind15/ScribbleSVG/tree/main/packages/core)** | Diagram types, geometry, validation, and rendering primitives |
-| **[@scribblesvg/react-utils](https://github.com/Ashutoshbind15/ScribbleSVG/tree/main/packages/react-utils)** | React components for display and editing |
-
-## Canvas & renderer
-
-`DiagramCanvas` is the interactive editor: pan, zoom, draw shapes, connect arrows, and edit text.
-
-`DiagramRenderer` is a read-only view that turns the same document into SVG - useful anywhere you need to display a diagram without the editor chrome.
-
-Both work from a serializable `DiagramDocument`. Save it as JSON, load it later, and the diagram renders the same way every time. Each shape carries a seed so its hand-drawn strokes stay consistent across sessions and surfaces.
+| [`@scribblesvg/core`](packages/core) | The `DiagramDocument` types, validation, geometry and hand-drawn path data. No React. |
+| [`@scribblesvg/react-utils`](packages/react-utils) | The `DiagramCanvas` editor and the read-only `DiagramRenderer`. |
 
 ## Documentation
 
-Docs: [https://scribblesvg-docs.ashutoshbind.com/](https://scribblesvg-docs.ashutoshbind.com/)
+- [Introduction](https://scribblesvg-docs.ashutoshbind.com/docs)
+- [Getting started](https://scribblesvg-docs.ashutoshbind.com/docs/getting-started)
+- [The document](https://scribblesvg-docs.ashutoshbind.com/docs/concepts/document)
+- [Editor and renderer](https://scribblesvg-docs.ashutoshbind.com/docs/concepts/editor-and-renderer)
+- [Changelog](https://scribblesvg-docs.ashutoshbind.com/docs/changelog)
 
-Source lives in [`docs/`](./docs). To run locally:
+## Contributing
 
-```bash
-pnpm --filter docs dev
-```
-
-Open [http://localhost:4000](http://localhost:4000).
-
-## Parallel work with worktrees
-
-Install [Worktrunk](https://worktrunk.dev/) and its shell integration (`wt config shell install`). Create a worktree with `wt switch --create <branch>`; add `--base @` to stack it on the current branch. The first use asks you to approve the project hooks. They install dependencies, build the shared packages, and start the site and playground on branch-specific ports.
-
-Run `wt urls` to see all three URLs, `wt dev` to start the site and playground again, or `wt docs` to start the docs server. Run `wt remove` when finished; tethered servers stop with the worktree.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to set up the repo, run the apps and check a change.
 
 ## License
 
