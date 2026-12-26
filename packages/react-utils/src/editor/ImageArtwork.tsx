@@ -1,7 +1,16 @@
-import { useState } from "react";
+"use client";
+
+import { useEffect, useState } from "react";
 import type { ImageElement } from "@scribblesvg/core";
 
 type LoadState = "loading" | "loaded" | "error";
+type Loaded = { src: string; state: LoadState };
+
+/** State update for `src` settling; keeps the same object if nothing changed. */
+function settle(src: string, next: Exclude<LoadState, "loading">) {
+  return (prev: Loaded): Loaded =>
+    prev.src === src && prev.state === next ? prev : { src, state: next };
+}
 
 /** Neutral grey, so a loading image never reads as an error. */
 const LOADING_COLOR = "#9ca3af";
@@ -19,11 +28,31 @@ interface ImageArtworkProps {
 export function ImageArtwork({ element, color = "#b91c1c" }: ImageArtworkProps) {
   const { x, y, width, height, src, alt } = element;
   // Keyed by src, so a changed source starts over as "loading".
-  const [loaded, setLoaded] = useState<{ src: string; state: LoadState }>({
+  const [loaded, setLoaded] = useState<Loaded>({
     src,
     state: "loading",
   });
   const state: LoadState = loaded.src === src ? loaded.state : "loading";
+
+  // A server-rendered <image> can finish loading, or fail, before hydration
+  // attaches onLoad/onError, and the browser doesn't fire them again. Load the
+  // same source in a probe to learn the outcome anyway.
+  useEffect(() => {
+    let current = true;
+    const probe = new Image();
+    probe.onload = () => {
+      if (current) setLoaded(settle(src, "loaded"));
+    };
+    probe.onerror = () => {
+      if (current) setLoaded(settle(src, "error"));
+    };
+    probe.src = src;
+    return () => {
+      current = false;
+      probe.onload = null;
+      probe.onerror = null;
+    };
+  }, [src]);
 
   return (
     <g
@@ -40,8 +69,8 @@ export function ImageArtwork({ element, color = "#b91c1c" }: ImageArtworkProps) 
         href={src}
         preserveAspectRatio="xMidYMid slice"
         visibility={state === "loaded" ? "visible" : "hidden"}
-        onLoad={() => setLoaded({ src, state: "loaded" })}
-        onError={() => setLoaded({ src, state: "error" })}
+        onLoad={() => setLoaded(settle(src, "loaded"))}
+        onError={() => setLoaded(settle(src, "error"))}
       />
       {state !== "loaded" && (
         <ImagePlaceholder
