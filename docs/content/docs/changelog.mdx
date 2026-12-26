@@ -7,11 +7,11 @@ Package versions in this monorepo (see each package’s `package.json` for the s
 
 | Package | Version |
 | --- | --- |
-| `@scribblesvg/core` | 0.2.3 |
-| `@scribblesvg/react-utils` | 0.2.6 |
+| `@scribblesvg/core` | 0.3.0 |
+| `@scribblesvg/react-utils` | 0.3.0 |
 | docs site | 0.2.1 |
 
-## Unreleased
+## 0.3.0
 
 Fixes:
 
@@ -95,9 +95,7 @@ Editor state in one place, for direct users of the reducer and hooks (`DiagramCa
 
 - Connector previews are derived from start, pointer, snapping threshold and Shift inputs against current elements. `useArrowCreation` keeps its existing returns and adds `setShiftSnap` plus an optional third (current snap threshold) argument. `useCanvasInteraction.setShiftSnap` still re-snaps without pointer movement; leaving connector tools cancels creation.
 
-## 0.2.3 / 0.2.6
-
-Editor and geometry improvements:
+Editor and geometry improvements (including core changes previously listed under 0.2.3, which was not published):
 
 - **Shift + draw** snaps arrows/lines to 22.5° steps via `constrainToStraightAngle`
 - Standalone text bounds hug live glyph metrics (selection, resize, and font-size changes stay in sync)
