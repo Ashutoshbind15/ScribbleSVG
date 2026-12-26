@@ -20,28 +20,13 @@ export interface ClipboardPayload {
 /** Minimal clipboard surface so this module typechecks without DOM libs. */
 type NavigatorClipboard = {
   writeText?: (text: string) => Promise<void>;
-  readText?: () => Promise<string>;
 };
 
-function getNavigatorClipboard(): NavigatorClipboard | undefined {
+/** The browser's async Clipboard API, if this page has one. */
+export function getSystemClipboard(): NavigatorClipboard | undefined {
   const nav = (globalThis as { navigator?: { clipboard?: NavigatorClipboard } })
     .navigator;
   return nav?.clipboard;
-}
-
-/** In-memory clipboard so paste works even without Clipboard API permission. */
-let editorClipboard: DiagramElement[] | null = null;
-
-export function getEditorClipboard(): DiagramElement[] | null {
-  return editorClipboard ? editorClipboard.map(cloneElement) : null;
-}
-
-export function setEditorClipboard(elements: DiagramElement[]): void {
-  editorClipboard = elements.map(cloneElement);
-}
-
-export function clearEditorClipboard(): void {
-  editorClipboard = null;
 }
 
 function cloneElement(el: DiagramElement): DiagramElement {
@@ -198,23 +183,24 @@ export function parseClipboard(raw: string): DiagramElement[] | null {
   }
 }
 
-/** Best-effort write to the system clipboard (ignored if unavailable). */
-export function writeSystemClipboard(elements: DiagramElement[]): void {
-  const clipboard = getNavigatorClipboard();
-  if (!clipboard?.writeText) return;
-  void clipboard.writeText(serializeClipboard(elements)).catch(() => {
-    // Permission denied or insecure context — in-memory clipboard still works.
-  });
+/** Clipboard text that was pasted, and how many times in a row. */
+export interface PasteRun {
+  text: string;
+  count: number;
 }
 
-/** Read ScribbleSVG payload from the system clipboard, if present. */
-export async function readSystemClipboard(): Promise<DiagramElement[] | null> {
-  const clipboard = getNavigatorClipboard();
-  if (!clipboard?.readText) return null;
-  try {
-    const text = await clipboard.readText();
-    return parseClipboard(text);
-  } catch {
-    return null;
-  }
+/**
+ * The paste of clipboard `text` after `last`. Pasting the same text again
+ * steps each copy one more `PASTE_OFFSET` from the copied elements; other
+ * text, or no paste since the last copy, starts at one step.
+ */
+export function nextPaste(
+  last: PasteRun | null,
+  text: string,
+): { run: PasteRun; offset: { x: number; y: number } } {
+  const count = last?.text === text ? last.count + 1 : 1;
+  return {
+    run: { text, count },
+    offset: { x: PASTE_OFFSET * count, y: PASTE_OFFSET * count },
+  };
 }

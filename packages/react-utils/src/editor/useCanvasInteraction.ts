@@ -60,10 +60,11 @@ import { resolveDiagramIcon, type DiagramIcon } from "../icons";
 import {
   cloneElementsForPaste,
   collectCopyElements,
-  getEditorClipboard,
-  readSystemClipboard,
-  setEditorClipboard,
-  writeSystemClipboard,
+  getSystemClipboard,
+  nextPaste,
+  parseClipboard,
+  serializeClipboard,
+  type PasteRun,
 } from "./clipboard";
 import { expandToGroups, isWholeGroupSelected } from "./groups";
 
@@ -149,6 +150,21 @@ function createFreedrawElement(point: Point, id: string, seed: number): Freedraw
 function pointerSamples(e: React.PointerEvent): PointerEvent[] {
   const coalesced = e.nativeEvent.getCoalescedEvents?.() ?? [];
   return coalesced.length > 0 ? coalesced : [e.nativeEvent];
+}
+
+/** The selection plus every connector bound to it: what Delete removes. */
+function deletionIds(elements: DiagramElement[], selectedIds: Set<string>): string[] {
+  const ids = new Set(selectedIds);
+  for (const el of elements) {
+    if (!isConnector(el)) continue;
+    if (
+      (el.startBinding && ids.has(el.startBinding)) ||
+      (el.endBinding && ids.has(el.endBinding))
+    ) {
+      ids.add(el.id);
+    }
+  }
+  return Array.from(ids);
 }
 
 /**
@@ -260,61 +276,84 @@ export function useCanvasInteraction(
 
   // ── Delete handler ──
   const handleDelete = useCallback(() => {
-    const idsToDelete = new Set(selectedIds);
-
-    // Cascade: find connectors bound to deleted elements
-    for (const el of elements) {
-      if (!isConnector(el)) continue;
-      if (
-        (el.startBinding && idsToDelete.has(el.startBinding)) ||
-        (el.endBinding && idsToDelete.has(el.endBinding))
-      ) {
-        idsToDelete.add(el.id);
-      }
-    }
-
-    dispatch({ type: "DELETE_ELEMENTS", ids: Array.from(idsToDelete) });
+    dispatch({ type: "DELETE_ELEMENTS", ids: deletionIds(elements, selectedIds) });
   }, [selectedIds, elements, dispatch]);
 
   // ── Clipboard ──
-  const handleCopy = useCallback(() => {
+  const lastPasteRef = useRef<PasteRun | null>(null);
+
+  /**
+   * Starts writing the selection to the system clipboard, or returns null
+   * with nothing to copy or no Clipboard API. Resolves to whether the write
+   * succeeded: the browser may refuse it (no permission, page not focused),
+   * and then nothing is copied.
+   */
+  const writeSelection = useCallback((): Promise<boolean> | null => {
+    const clipboard = getSystemClipboard();
     const copied = collectCopyElements(elements, selectedIds);
-    if (copied.length === 0) return false;
-    setEditorClipboard(copied);
-    writeSystemClipboard(copied);
-    return true;
+    if (!clipboard?.writeText || copied.length === 0) return null;
+    return clipboard.writeText(serializeClipboard(copied)).then(
+      () => {
+        lastPasteRef.current = null;
+        return true;
+      },
+      () => false,
+    );
   }, [elements, selectedIds]);
 
-  const handleCut = useCallback(() => {
-    if (!handleCopy()) return;
-    handleDelete();
-  }, [handleCopy, handleDelete]);
+  /** Copies the selection to the system clipboard. Returns whether it started a write. */
+  const handleCopy = useCallback(() => writeSelection() !== null, [writeSelection]);
 
-  const pasteElements = useCallback(
-    (source: DiagramElement[]) => {
-      if (source.length === 0) return;
-      const pasted = cloneElementsForPaste(source);
-      dispatch({ type: "ADD_ELEMENTS", elements: pasted, select: true });
-      // Next paste steps further from the last paste, not the original copy.
-      setEditorClipboard(pasted);
-      writeSystemClipboard(pasted);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const cutPendingRef = useRef(false);
+
+  /**
+   * Copies the selection, then deletes it once the write succeeds, unless
+   * the document changed or a gesture or edit started in the meantime.
+   * Returns whether a cut is in flight; further cuts wait for it to settle.
+   */
+  const handleCut = useCallback((): boolean => {
+    if (cutPendingRef.current) return true;
+    const write = writeSelection();
+    if (!write) return false;
+    cutPendingRef.current = true;
+    const ids = deletionIds(elements, selectedIds);
+    void write.then((written) => {
+      cutPendingRef.current = false;
+      const now = stateRef.current;
+      if (
+        written &&
+        now.document.elements === elements &&
+        now.historyBatchDepth === 0 &&
+        gestureRef.current.type === "none" &&
+        editingTargetRef.current === null
+      ) {
+        dispatch({ type: "DELETE_ELEMENTS", ids });
+      }
+    });
+    return true;
+  }, [writeSelection, elements, selectedIds, dispatch]);
+
+  /**
+   * Pastes clipboard `text` if it holds copied elements. Returns whether it
+   * did; any other text is left alone.
+   */
+  const pasteClipboardText = useCallback(
+    (text: string): boolean => {
+      const source = parseClipboard(text);
+      if (!source || source.length === 0) return false;
+      const { run, offset } = nextPaste(lastPasteRef.current, text);
+      lastPasteRef.current = run;
+      dispatch({
+        type: "ADD_ELEMENTS",
+        elements: cloneElementsForPaste(source, offset),
+        select: true,
+      });
+      return true;
     },
     [dispatch],
   );
-
-  const handlePaste = useCallback(async () => {
-    const local = getEditorClipboard();
-    if (local && local.length > 0) {
-      pasteElements(local);
-      return;
-    }
-
-    const fromSystem = await readSystemClipboard();
-    if (fromSystem && fromSystem.length > 0) {
-      setEditorClipboard(fromSystem);
-      pasteElements(fromSystem);
-    }
-  }, [pasteElements]);
 
   // ── Step the font size of every selected text / labeled shape ──
   const stepSelectionFontSize = useCallback(
@@ -1101,7 +1140,7 @@ export function useCanvasInteraction(
     handleDelete,
     handleCopy,
     handleCut,
-    handlePaste,
+    pasteClipboardText,
     stepSelectionFontSize,
     cancelGesture,
     setSpaceHeld,

@@ -27,6 +27,16 @@ Gestures can't get stuck:
 - A press and release within one frame always completes: a quick click with a shape tool places one shape as one undo step.
 - **Behaviour change for embedders:** every active `Gesture` now carries the `pointerId` that started it, and the `cancelled` gesture type is gone (a cancelled gesture goes straight back to `none`). `useCanvasInteraction` returns a new `handlePointerCancel`; wire it to `onPointerCancel` and `onLostPointerCapture` on the canvas SVG.
 
+Copy and paste through the system clipboard:
+
+- Copy, cut and paste use only the system clipboard, so elements copied in one tab paste in another. The in-memory clipboard that paste used to prefer, and that could paste a stale copy over what you had just copied elsewhere, is no longer used.
+- Paste reads the browser's paste event instead of `navigator.clipboard.readText()`, so it never asks for clipboard permission. Ctrl/⌘ + V is no longer intercepted as a key. Clipboard text that isn't copied elements is ignored.
+- Paste no longer writes back to the clipboard. Pasting the same copy again still steps each copy further down and to the right; copy or cut starts over.
+- Cut deletes the selection only after the copy reaches the clipboard, and not at all if the browser refuses the write or the diagram changes before it lands. A second cut waits for the first. Without the Clipboard API (outside HTTPS or localhost), copy and cut do nothing and leave the key to the browser.
+- Paste also works when a text selection elsewhere on the page has kept the browser's paste event away from the canvas.
+- **Breaking:** `getEditorClipboard`, `setEditorClipboard` and `clearEditorClipboard` are removed, along with the in-memory clipboard they managed.
+- **Breaking for direct `useCanvasInteraction` users:** `handlePaste()` is removed. The hook returns `pasteClipboardText(text)` instead, which pastes clipboard text and returns whether it held copied elements; call it from your paste event with `e.clipboardData.getData("text/plain")`.
+
 Freehand pencil:
 
 - New **pencil** tool in the editor toolbar. Each press-drag draws one stroke, and the tool stays active between strokes. Like dragging out a shape, the stroke is in the document from the press and `onChange` fires as it grows; it is one undo step.
@@ -54,7 +64,7 @@ Keyboard shortcuts are scoped to the focused editor:
 - Focus leaving the editor clears the selection (switching windows or tabs keeps it)
 - A Space or Shift held when focus leaves the editor is released, so panning and snapping can't stay stuck on
 - The shortcuts panel is generated from the same keymap as the keys, so it can't drift
-- **Breaking for direct `useCanvasInteraction` users:** the hook no longer listens for keys. It returns the commands (`handleDelete`, `handleCopy`, `handleCut`, `handlePaste`, `stepSelectionFontSize`, `cancelGesture`, `setSpaceHeld`, `setShiftSnap`, `releaseHeldKeys`) for your own key handler; `DiagramCanvas` wires them up for you
+- **Breaking for direct `useCanvasInteraction` users:** the hook no longer listens for keys. It returns the commands (`handleDelete`, `handleCopy`, `handleCut`, `stepSelectionFontSize`, `cancelGesture`, `setSpaceHeld`, `setShiftSnap`, `releaseHeldKeys`) for your own key handler; `DiagramCanvas` wires them up for you
 - Ctrl+Y no longer redoes on macOS (use ⌘⇧Z), matching the shortcuts panel
 
 Zoom controls in the editor:

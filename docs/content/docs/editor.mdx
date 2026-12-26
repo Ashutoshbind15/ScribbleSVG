@@ -113,6 +113,15 @@ Pass `autoFocus` to focus the canvas on mount, so shortcuts work before the firs
 <DiagramCanvas autoFocus onChange={save} />
 ```
 
+## Copy and paste
+
+Copy and paste go through the system clipboard only, so a copy works across editors and browser tabs.
+
+- **Ctrl/⌘ + C** copies the selection, plus any connector with both ends in it. **Ctrl/⌘ + X** copies it, then deletes it once the copy is on the clipboard; if the browser refuses the write, nothing is deleted. If the diagram changes before the copy lands (you start dragging, for example), the copy still happens but nothing is deleted. Both need the browser's Clipboard API, which is only available on HTTPS or localhost.
+- **Ctrl/⌘ + V** pastes while the editor has focus. It reads the browser's paste event, so there is no permission prompt. Clipboard content that isn't copied diagram elements (plain text, a URL, anything else) is ignored. In a text field, paste works as usual.
+- Pasting the same copy again places each new copy a step further down and to the right. Copying or cutting starts the steps over.
+- Pasting never writes to the clipboard.
+
 ## Groups
 
 Group elements to select, move and scale them as one. A group is stored as a shared `groupId` on its members (see [Document model](/docs/document-model#groups)).

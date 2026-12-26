@@ -359,18 +359,17 @@ function canvasReducer(state: CanvasState, action: CanvasAction): CanvasState {
 
     case "DELETE_ELEMENTS": {
       const deleteSet = new Set(action.ids);
+      const elements = state.document.elements.filter(
+        (el) => !deleteSet.has(el.id),
+      );
+      if (elements.length === state.document.elements.length) return state;
       const nextSelected = new Set(state.selectedIds);
       for (const id of action.ids) {
         nextSelected.delete(id);
       }
       return withHistory(state, {
         ...state,
-        document: {
-          ...state.document,
-          elements: state.document.elements.filter(
-            (el) => !deleteSet.has(el.id),
-          ),
-        },
+        document: { ...state.document, elements },
         selectedIds: nextSelected,
       });
     }

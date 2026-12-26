@@ -151,7 +151,7 @@ export function DiagramCanvas({
     handleDelete,
     handleCopy,
     handleCut,
-    handlePaste,
+    pasteClipboardText,
     stepSelectionFontSize,
     cancelGesture,
     setSpaceHeld,
@@ -194,11 +194,7 @@ export function DiagramCanvas({
       case "copy":
         return handleCopy();
       case "cut":
-        handleCut();
-        return true;
-      case "paste":
-        void handlePaste();
-        return true;
+        return handleCut();
       case "delete":
         handleDelete();
         return true;
@@ -290,6 +286,26 @@ export function DiagramCanvas({
     }
     focusViewport();
   };
+
+  // Listened for on the document: Chromium and Gecko fire paste at a page
+  // text selection that a press here leaves in place, and Safari may fire it
+  // at <body> for a focused non-editable element. Only the editor holding
+  // focus pastes.
+  const handleDocumentPasteRef = useRef<(e: ClipboardEvent) => void>(() => {});
+  handleDocumentPasteRef.current = (e) => {
+    const active = document.activeElement;
+    if (e.defaultPrevented || !e.clipboardData) return;
+    if (!rootRef.current?.contains(active)) return;
+    if (editingTarget || isTextEntry(active) || isTextEntry(e.target)) return;
+    if (pasteClipboardText(e.clipboardData.getData("text/plain"))) {
+      e.preventDefault();
+    }
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => handleDocumentPasteRef.current(e);
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
 
   // Keeps toolbar buttons from taking focus on press.
   const handleRootMouseDownCapture = (e: React.MouseEvent) => {

@@ -77,10 +77,10 @@ test("copy, cut, paste", () => {
   assert.deepEqual(resolveShortcut(key("x", "KeyX", ctrl), selected), { type: "cut" });
   assert.equal(resolveShortcut(key("x", "KeyX", ctrl), ctx()), null);
 
-  assert.deepEqual(resolveShortcut(key("v", "KeyV", ctrl), ctx()), { type: "paste" });
-  assert.deepEqual(resolveShortcut(key("V", "KeyV", { ...cmd, shiftKey: true }), apple), {
-    type: "paste",
-  });
+  // Paste is left to the browser, whose paste event the editor handles
+  assert.equal(resolveShortcut(key("v", "KeyV", ctrl), ctx()), null);
+  assert.equal(resolveShortcut(key("v", "KeyV", cmd), apple), null);
+  assert.ok(helpRows(false).some((row) => row.label === "Paste"));
 
   assert.equal(resolveShortcut(key("c", "KeyC"), ctx()), null);
   assert.equal(resolveShortcut(key("v", "KeyV", { ...ctrl, altKey: true }), ctx()), null);
@@ -384,15 +384,18 @@ test("a shortcut on the canvas runs and blocks the browser default", () => {
   });
 });
 
-test("copy blocks the browser default only when it copied something", () => {
-  assert.deepEqual(press(key("c", "KeyC", ctrl), selected, { handled: true }), {
-    ran: [{ type: "copy" }],
-    prevented: true,
-  });
-  assert.deepEqual(press(key("c", "KeyC", ctrl), ctx(), { handled: false }), {
-    ran: [{ type: "copy" }],
-    prevented: false,
-  });
+test("copy and cut block the browser default only when they started a write", () => {
+  for (const [k, type] of [["c", "copy"], ["x", "cut"]] as const) {
+    const chord = key(k, `Key${k.toUpperCase()}`, ctrl);
+    assert.deepEqual(press(chord, selected, { handled: true }), {
+      ran: [{ type }],
+      prevented: true,
+    });
+    assert.deepEqual(press(chord, selected, { handled: false }), {
+      ran: [{ type }],
+      prevented: false,
+    });
+  }
 });
 
 test("Escape cancels the gesture and leaves the browser default alone", () => {
