@@ -1,50 +1,425 @@
 ---
 title: Building your own editor UI
-description: Reducer actions and interaction helpers for custom editor UIs
+description: The reducer, hooks and helpers under DiagramCanvas, for custom editor UIs
 ---
 
-## Direct reducer placement
+This page lists the lower-level pieces that `@scribblesvg/react-utils/editor` exports, for building an editor UI of your own.
 
-For direct reducer consumers, `PLACE_ELEMENT` adds an element, selects it and
-switches to the select tool in one undoable transition. With `select: false` it
-clears the selection and keeps the tool instead, as the pencil does for each
-stroke. `INSERT_IMAGE` shares
-that placement logic after fitting and validating the image.
-`SELECT_ELEMENT` selects an existing id and switches tools without changing
-the document or adding history. Creation and subsequent size/text updates can
-share a `BEGIN_HISTORY` / `END_HISTORY` group. `CANCEL_HISTORY` drops an open group
-instead: the elements and selection go back to how they were at
-`BEGIN_HISTORY`, and no undo step is left.
+These APIs sit below `DiagramCanvas` and `DiagramRenderer` and change more often than those two components. The [changelog](/docs/changelog) lists each change. If `DiagramCanvas` does what you need, use it instead.
 
-## Direct interaction helpers
+## A minimal editor
 
-`DiagramCanvas` owns drag and resize sessions in its `Gesture`. Direct consumers
-should replace the removed `useElementDrag` and `useElementResize` hooks with
-the pure helpers exported from `@scribblesvg/react-utils/editor`:
+This editor wires the reducer and the interaction hook to an `<svg>`, with the built-in toolbar, element drawing and text editing. Its keys cover undo, redo, delete and Escape. `DiagramCanvas` is built the same way, with more pieces on top.
 
-- `startDrag(elements, ids, point)` returns a `DragSession`; `dragPatches(session, point)` computes position patches from its original snapshots.
-- `startResize(elements, id, handle, point)` and `startGroupScale(elements, ids, handle, point)` return a `ResizeSession`, or `null` when the target is unavailable.
-- `resizePatches(session, point, freeAspect, measureText)` computes size patches; `freeAspect` defaults to false. The optional fourth argument measures text with your host's font; the default uses core text metrics.
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+import {
+  ElementRenderer,
+  InlineTextEditor,
+  SelectionOverlay,
+  Toolbar,
+  getViewBox,
+  useCanvasInteraction,
+  useCanvasReducer,
+} from "@scribblesvg/react-utils/editor";
+import type { DiagramDocument } from "@scribblesvg/core";
 
-Store a drag session in `{ type: "dragging", ...session, pendingEdit: null, pointerId }`
-or a resize session in `{ type: "resizing", ...session, pointerId }`, where
-`pointerId` is the pressing event's. Dispatch `BEGIN_HISTORY` on start,
-`UPDATE_ELEMENTS` with the patches and `reanchor: true` on moves from that
-pointer, `END_HISTORY` on its release, and `CANCEL_HISTORY` on Escape,
-`pointercancel` or lost pointer capture. Bound connectors
-are re-anchored in the same reducer transition; release needs no extra
-endpoint updates. The exported `Gesture`, `DragSession` and `ResizeSession`
-types describe the stored data; `isDragging` and `isResizing` are replaced by
-checking the gesture's `type`.
+export function SupportFlowEditor({ initial }: { initial: DiagramDocument }) {
+  const [state, dispatch] = useCanvasReducer(initial, { fitOnLoad: true });
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const canvas = useCanvasInteraction(state, dispatch, svgRef);
 
-## Direct connector previews
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      dispatch({ type: "RESIZE", size: { width, height } });
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [dispatch]);
 
-`useArrowCreation(elements, dispatch, snapThreshold?)` derives its preview from
-the current elements and stored start, pointer and Shift inputs. Existing
-`arrowStart`, `previewStart`, `previewEnd`, `handleArrowClick`,
-`updatePreview` and `cancelArrow` returns remain available; `setShiftSnap(boolean)`
-updates the constraint without moving the pointer. The optional third argument
-supplies the current canvas-space snapping threshold (for example, screen
-pixels divided by zoom); without it, the latest `updatePreview` threshold is
-used. Direct consumers should cancel creation when leaving connector tools,
-as `useCanvasInteraction` does.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (canvas.editingTarget) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      dispatch({ type: e.shiftKey ? "REDO" : "UNDO" });
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      canvas.handleDelete();
+    } else if (e.key === "Escape") {
+      canvas.cancelGesture();
+    }
+  };
+
+  const { width, height } = state.size;
+
+  return (
+    <div>
+      <Toolbar
+        activeTool={state.tool}
+        activeIconId={state.activeIconId}
+        onToolChange={(tool, activeIconId) =>
+          dispatch({ type: "SET_TOOL", tool, activeIconId })
+        }
+      />
+      <div
+        ref={viewportRef}
+        tabIndex={0}
+        style={{ height: 480 }}
+        onKeyDown={onKeyDown}
+        onPaste={(e) => {
+          if (canvas.pasteClipboardText(e.clipboardData.getData("text/plain"))) {
+            e.preventDefault();
+          }
+        }}
+      >
+        <svg
+          ref={svgRef}
+          width={width}
+          height={height}
+          viewBox={getViewBox(state.document.viewport, width, height)}
+          style={{ cursor: canvas.getCursor(), touchAction: "none" }}
+          onPointerDown={canvas.handlePointerDown}
+          onPointerMove={canvas.handlePointerMove}
+          onPointerUp={canvas.handlePointerUp}
+          onPointerCancel={canvas.handlePointerCancel}
+          onLostPointerCapture={canvas.handlePointerCancel}
+          onDoubleClick={canvas.handleDoubleClick}
+        >
+          {state.document.elements.map((element) => (
+            <ElementRenderer
+              key={element.id}
+              element={element}
+              isSelected={state.selectedIds.has(element.id)}
+              isEditingText={canvas.editingTarget?.elementId === element.id}
+            />
+          ))}
+          <SelectionOverlay
+            elements={state.document.elements}
+            selectedIds={state.selectedIds}
+            editingTarget={canvas.editingTarget}
+          />
+          {canvas.editingTarget && (
+            <InlineTextEditor
+              target={canvas.editingTarget}
+              onCommit={canvas.commitTextEditing}
+              onCancel={canvas.cancelTextEditing}
+              onLayoutChange={canvas.updateEditingLayout}
+              onTextChange={canvas.updateEditingText}
+              onFontSizeStep={canvas.stepEditingFontSize}
+            />
+          )}
+        </svg>
+      </div>
+    </div>
+  );
+}
+```
+
+`DiagramCanvas` does more on top of this. It gives the canvas focus on every press, releases held keys and clears the selection when focus leaves, and draws resize handles, connection points and the zoom card. It also listens for `paste` on `document`, because some browsers fire it at a text selection or at `<body>` instead of the focused element, and pastes only when focus is inside the editor.
+
+## Exports
+
+### Components
+
+| Export | Description |
+| --- | --- |
+| `DiagramCanvas` | The full editor. See [DiagramCanvas](/docs/reference/diagram-canvas). |
+| `Toolbar` | Tool buttons, including catalog icons. Shows an Image button when `onImage` is set, and the smoothing toggle while the pencil is active when both `pencilSmoothing` and `onPencilSmoothingChange` are set. |
+| `ElementRenderer` | Draws one element as an SVG `<g>`. |
+| `SelectionOverlay` | Boxes around the selection: a dashed box per selected element or group, inside a solid box around a multi-selection. |
+| `MarqueeOverlay` | The box drawn during a box selection. |
+| `ResizeHandles` | Resize handles around one element, or around a given `bounds` limited to `positions`. |
+| `ArrowPreview` | Dashed line from a connector's start to the pointer. |
+| `TextRenderer` | Multi-line SVG text, either standalone or centred as a shape label. |
+| `InlineTextEditor` | The text box laid over the canvas while text is edited. |
+| `DiagramCanvasProps` | Type of the `DiagramCanvas` props. |
+| `EditingTarget` | Type of the text being edited: element id, `kind` (`"standalone-text"` or `"shape-label"`), text, box and font size. |
+
+### Icon catalog
+
+| Export | Description |
+| --- | --- |
+| `DiagramIcon` | Type of a catalog entry: `iconId`, `svg`, and optional `label`, `defaultWidth` and `defaultHeight`. |
+| `partitionIconCatalog(icons)` | Splits a catalog into `valid` entries and `warnings` for skipped ones. |
+| `resolveDiagramIcon(icons, iconId)` | The catalog entry for an `iconId`, or `undefined`. |
+| `getIconRenderMode(icons, iconId)` | `{ kind: "resolved", icon }` or `{ kind: "missing", iconId }`. |
+| `parseIconSvg(svg)` | Splits SVG markup into `viewBox` and inner content, dropping script tags and inline event handlers. Returns `null` for empty markup. |
+| `IconRenderMode`, `ParsedIconSvg`, `CatalogPartition` | Return types of the functions above. |
+
+### State
+
+| Export | Description |
+| --- | --- |
+| `useCanvasReducer(document?, { fitOnLoad? })` | Editor state and dispatch. See [useCanvasReducer](#usecanvasreducer). |
+| `canvasReducer(state, action)` | The reducer itself, for tests or your own `useReducer`. |
+| `CanvasState`, `CanvasAction` | State and action types. |
+| `ToolType` | `"select"`, `"rectangle"`, `"circle"`, `"cylinder"`, `"diamond"`, `"icon"`, `"text"`, `"arrow"`, `"line"` or `"pencil"`. |
+| `HistorySnapshot` | One undo entry: `elements` and `selectedIds`. The viewport is not part of history. |
+
+### Interaction
+
+| Export | Description |
+| --- | --- |
+| `useCanvasInteraction(...)` | Pointer gestures, text editing and editor commands. See [useCanvasInteraction](#usecanvasinteraction). |
+| `useArrowCreation(...)` | Two-click arrow and line creation. See [Connector previews](#connector-previews). |
+| `startDrag`, `dragPatches`, `DragSession` | Pure helpers for moving elements. See [Drag and resize](#drag-and-resize). |
+| `startResize`, `startGroupScale`, `resizePatches`, `ResizeSession` | Pure helpers for resizing one element or scaling a selection. |
+| `Gesture` | Type of the gesture in progress, `{ type: "none" }` or an active gesture with its `pointerId`. |
+| `ConnectorKind` | `"arrow"` or `"line"`. |
+| `ArrowStartState` | A connector's first point: `point` and optional `binding`. |
+
+### Coordinates and zoom
+
+| Export | Description |
+| --- | --- |
+| `screenToCanvas(screenX, screenY, viewport, size)` | Canvas point for a screen point measured from the `<svg>`'s top-left. |
+| `canvasToScreen(canvasX, canvasY, viewport, size)` | The reverse of `screenToCanvas`. |
+| `getViewBox(viewport, width, height)` | The `viewBox` string for an `<svg>` of that size. |
+| `fitViewport(bounds, size, { padding? })` | A viewport that frames `bounds`, never zooming in past 100%. `padding` defaults to 48 screen pixels. Pass `null` for the default viewport. |
+| `MIN_ZOOM`, `MAX_ZOOM` | The zoom limits, `0.1` and `5`. |
+
+`size` is `{ width, height }` in screen pixels. To fit a document yourself, pass `getContentBounds(document.elements)` from `@scribblesvg/core` to `fitViewport`.
+
+### Hit testing
+
+All points are canvas coordinates.
+
+| Export | Description |
+| --- | --- |
+| `hitTest(point, elements)` | The element under `point`, or `null`. When one hit element sits inside another, the inner one wins. Otherwise the topmost wins. |
+| `hitTestElement(point, element)` | Whether `point` hits one element. |
+| `hitTestSelection(point, elements, zoom, selectedIds?)` | What a select-tool click picks: a shape near its outline or centre, or the body of a selected element. |
+| `hitTestOutline(point, element, tolerance)` | Whether `point` is within `tolerance` of an element's outline. |
+| `OUTLINE_HIT_TOLERANCE_PX` | `6`, the screen distance from an outline that still counts as a hit. |
+| `hitTestGroupSelection(point, elements, selectedIds)` | Whether `point` is inside a multi-selection's box. |
+| `getGroupSelectionBounds(elements, selectedIds)` | The padded box around two or more selected elements, or `null`. |
+| `GROUP_SELECTION_PADDING` | `8`, the padding of that box in canvas units. |
+| `getElementsBounds(elements)` | The unpadded box around elements, or `null` for none. |
+| `hitTestMarquee(marquee, elements)` | Elements a box selection touches. Shapes count only when the box reaches their outline. |
+| `resolveMarqueeSelection(args)` | What the selection becomes when a box selection ends: `clear`, `keep` or `set` with ids. Touching a group member selects the group. |
+| `MARQUEE_CLICK_THRESHOLD_PX` | `4`, the screen movement below which a box selection counts as a click. |
+| `boundsFromPoints(a, b)` | The box with corners `a` and `b`. |
+| `boundsIntersect(a, b)` | Whether two boxes overlap. Touching edges count. |
+| `getResizeHandles(bounds)` | Handle positions for a box. A box with no width or no height leaves out the handles that would resize that side. |
+| `hitTestResizeHandle(point, bounds, handleSize, positions?)` | The handle under `point`, or `null`. `handleSize` is half the handle's size in canvas units. |
+| `HandlePosition` | `"nw"`, `"n"`, `"ne"`, `"e"`, `"se"`, `"s"`, `"sw"` or `"w"`. |
+| `HandleInfo` | `{ position, x, y }`. |
+| `MarqueeSelectionResult` | Return type of `resolveMarqueeSelection`. |
+| `CORNER_HANDLES` | `["nw", "ne", "se", "sw"]`. A multi-selection only has these. |
+| `HANDLE_CURSORS` | The CSS cursor for each handle position. |
+
+### Group scaling
+
+| Export | Description |
+| --- | --- |
+| `getScaleAnchor(bounds, handle)` | The corner opposite `handle`, which stays fixed while scaling. |
+| `getMinGroupScale(elements)` | The smallest scale that keeps every shape and font above its minimum size. Never above 1. |
+| `computeGroupScale(bounds, handle, dx, dy, minScale)` | The uniform scale for a corner drag. The axis pulled further wins. |
+| `getGroupScalePatches(elements, anchor, scale)` | Patches that scale positions, sizes, connector ends and font sizes around `anchor`. |
+
+### Clipboard
+
+| Export | Description |
+| --- | --- |
+| `collectCopyElements(elements, selectedIds)` | The selection, plus connectors with both ends in it. |
+| `serializeClipboard(elements)` | Clipboard text for elements. |
+| `parseClipboard(text)` | Elements from clipboard text, or `null` if it isn't copied elements or any element is invalid. |
+| `cloneElementsForPaste(elements, offset?)` | Copies with new ids and seeds, moved by `offset`. Bindings to elements outside the copy are dropped, and each group gets a new `groupId`. |
+| `translateElement(element, dx, dy)` | An element moved by `dx` and `dy`. |
+| `PASTE_OFFSET` | `20`, the canvas distance each repeated paste moves. |
+| `ClipboardPayload` | The parsed shape of clipboard text. |
+| `ClipboardWriteAction` | `"copy"` or `"cut"`. |
+
+## useCanvasReducer
+
+`useCanvasReducer(initialDoc?: DiagramDocument, options?: { fitOnLoad?: boolean })` returns `[CanvasState, Dispatch<CanvasAction>]`. Without a document it starts from `EMPTY_DOCUMENT`. With `fitOnLoad`, the first `RESIZE` with a real size also frames the document's content.
+
+### CanvasState
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `document` | `DiagramDocument` | The current document. |
+| `selectedIds` | `Set<string>` | Selected element ids. |
+| `tool` | `ToolType` | The active tool. Starts as `"select"`. |
+| `activeIconId` | `string \| null` | The catalog icon the icon tool places. |
+| `pencilSmoothing` | `boolean` | Whether new pencil strokes are smoothed. Starts `true`. |
+| `past` | `HistorySnapshot[]` | Undo stack, up to 100 entries. |
+| `future` | `HistorySnapshot[]` | Redo stack. |
+| `historyBatchDepth` | `number` | Open `BEGIN_HISTORY` groups. While above 0, changes don't add undo steps. |
+| `size` | `{ width: number; height: number }` | Canvas size in screen pixels. A guess of 800 by 600 until the first `RESIZE`. |
+| `fitPending` | `boolean` | Whether the next non-empty `RESIZE` fits the content. |
+
+### Actions
+
+| Action | Fields | Effect | Undo step |
+| --- | --- | --- | --- |
+| `SET_DOCUMENT` | `document` | Replaces the document and clears the selection and history. | clears |
+| `SET_TOOL` | `tool`, `activeIconId?` | Switches tool. `activeIconId` applies to the icon tool. | no |
+| `SET_PENCIL_SMOOTHING` | `enabled` | Turns pencil smoothing on or off. | no |
+| `SET_VIEWPORT` | `viewport` | Sets pan and zoom. | no |
+| `RESIZE` | `size` | Sets the canvas size, and fits the content on the first one when `fitPending`. | no |
+| `ZOOM_AT` | `factor`, `screenPoint` | Zooms by `factor`, keeping the canvas point under `screenPoint` in place. | no |
+| `PAN_BY` | `dx`, `dy` | Scrolls the viewport by screen pixels. | no |
+| `INSERT_IMAGE` | `image` | Fits an image into the viewport and places it like `PLACE_ELEMENT`. Skips an image that fails validation. | yes |
+| `PLACE_ELEMENT` | `element`, `select?` | Adds an element. See [Placing elements](#placing-elements). | yes |
+| `SELECT_ELEMENT` | `id` | Selects one element and switches to the select tool. | no |
+| `ADD_ELEMENT` | `element` | Adds an element. | yes |
+| `ADD_ELEMENTS` | `elements`, `select?` | Adds elements. With `select: true` they become the selection. | yes |
+| `UPDATE_ELEMENT` | `id`, `patch` | Merges `patch` into one element. | yes |
+| `UPDATE_ELEMENTS` | `updates`, `reanchor?` | Merges each `{ id, patch }`. With `reanchor: true`, connectors bound to the patched elements follow them. | yes |
+| `DELETE_ELEMENTS` | `ids` | Removes elements. Ids that are already gone are ignored. | yes |
+| `SET_SELECTION` | `ids` | Sets the selection. | no |
+| `CLEAR_SELECTION` | | Clears the selection. | no |
+| `BEGIN_HISTORY` | | Opens a group: changes until the matching `END_HISTORY` are one undo step. Groups nest. | |
+| `END_HISTORY` | | Closes a group. A group that changed nothing leaves no undo step. | |
+| `CANCEL_HISTORY` | | Closes every open group and restores the elements and selection from when it began. Leaves no undo step. | |
+| `UNDO` | | Restores the previous elements and selection. Does nothing while a group is open. | |
+| `REDO` | | Reapplies the next undone step. Does nothing while a group is open. | |
+
+An undo step stores the elements and the selection. Pan and zoom are never undone.
+
+## Placing elements
+
+`PLACE_ELEMENT` adds an element, selects it and switches to the select tool, as one undo step. With `select: false` it clears the selection and keeps the current tool instead. The pencil places each stroke this way. `INSERT_IMAGE` places an image the same way after fitting and validating it.
+
+`SELECT_ELEMENT` selects an existing element and switches to the select tool, without changing the document or adding an undo step.
+
+To make creating an element and then sizing or labelling it one undo step, wrap them in `BEGIN_HISTORY` and `END_HISTORY`. `CANCEL_HISTORY` drops an open group instead: the elements and selection go back to how they were at `BEGIN_HISTORY`, and no undo step is left.
+
+```ts
+dispatch({ type: "BEGIN_HISTORY" });
+dispatch({ type: "PLACE_ELEMENT", element: checkout });
+dispatch({ type: "UPDATE_ELEMENT", id: checkout.id, patch: { text: "Checkout" } });
+dispatch({ type: "END_HISTORY" });
+```
+
+Here `checkout` is a `RectangleElement` you created, and `dispatch` comes from `useCanvasReducer`.
+
+## useCanvasInteraction
+
+`useCanvasInteraction(state, dispatch, svgRef, icons?, onClipboardWrite?)` takes:
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `state` | `CanvasState` | State from `useCanvasReducer`. |
+| `dispatch` | `Dispatch<CanvasAction>` | Dispatch from `useCanvasReducer`. |
+| `svgRef` | `RefObject<SVGSVGElement \| null>` | Ref to the canvas `<svg>`. |
+| `icons` | `DiagramIcon[]` | Catalog entries the icon tool places. Pass the `valid` entries from `partitionIconCatalog`. |
+| `onClipboardWrite` | `(action: ClipboardWriteAction, written: boolean) => void` | Reports whether each copy or cut reached the clipboard. |
+
+The hook reads the canvas size from `state.size`, so dispatch `RESIZE` when the `<svg>` changes size.
+
+The hook does not listen for keys. Call its commands from your own key handler.
+
+### Pointer handlers
+
+Attach these to the canvas `<svg>`.
+
+| Return | Attach to |
+| --- | --- |
+| `handlePointerDown` | `onPointerDown` |
+| `handlePointerMove` | `onPointerMove` |
+| `handlePointerUp` | `onPointerUp` |
+| `handlePointerCancel` | both `onPointerCancel` and `onLostPointerCapture` |
+| `handleDoubleClick` | `onDoubleClick` |
+| `handleResizeHandlePointerDown(e, handle)` | `onHandlePointerDown` of `ResizeHandles` |
+| `handleConnectionPointPointerDown(e, elementId, point)` | a press on a connection point |
+| `getCursor()` | the `<svg>`'s `cursor` style |
+
+### What to draw
+
+| Return | Description |
+| --- | --- |
+| `marqueeBounds` | The box selection in progress, for `MarqueeOverlay`, or `null`. |
+| `arrowStart` | A connector's placed first point, or `null`. |
+| `previewStart`, `previewEnd` | Ends of the connector preview, for `ArrowPreview`, or `null`. |
+| `hoveredConnectionPoint` | The connection point under the pointer, or `null`. |
+| `spaceHeld` | Whether Space panning is on. |
+| `handleSize` | Half the resize handle's size, in screen pixels. Divide by zoom for canvas units. |
+| `editingTarget` | The text being edited, for `InlineTextEditor`, or `null`. |
+
+### Commands
+
+| Return | Description |
+| --- | --- |
+| `handleDelete()` | Deletes the selection and the connectors bound to it. |
+| `handleCopy()` | Writes the selection to the clipboard. Returns `false` with nothing selected or without the Clipboard API. |
+| `handleCut()` | Like `handleCopy`, then deletes the selection right away. |
+| `pasteClipboardText(text)` | Pastes copied elements from clipboard text. Returns whether the text held any. Call it from your `paste` event with `e.clipboardData.getData("text/plain")`. |
+| `stepSelectionFontSize(direction)` | Steps the font size of selected text and labels up (`1`) or down (`-1`). |
+| `cancelGesture()` | Cancels the gesture in progress and any half-drawn connector. |
+| `setSpaceHeld(held)` | Turns Space panning on or off. |
+| `setShiftSnap(held)` | Turns Shift snapping on or off, and re-snaps a connector preview without a pointer move. |
+| `releaseHeldKeys()` | Turns both off, for when focus leaves your editor. |
+
+### Text editing
+
+Pass these to `InlineTextEditor`.
+
+| Return | `InlineTextEditor` prop |
+| --- | --- |
+| `commitTextEditing(elementId, text, kind)` | `onCommit` |
+| `cancelTextEditing()` | `onCancel` |
+| `updateEditingLayout(layout)` | `onLayoutChange` |
+| `updateEditingText(text)` | `onTextChange` |
+| `stepEditingFontSize(direction)` | `onFontSizeStep` |
+| `changeEditingFontSize(fontSize)` | Sets the edited text's font size directly. |
+
+## Drag and resize
+
+`DiagramCanvas` keeps each drag and resize in a `Gesture`. To run your own, use the pure helpers:
+
+- `startDrag(elements, ids, point)` returns a `DragSession`. `dragPatches(session, point)` computes position patches from the elements as they were at the start.
+- `startResize(elements, id, handle, point)` and `startGroupScale(elements, ids, handle, point)` return a `ResizeSession`, or `null` when the target is gone. `startGroupScale` takes `ids` as a `Set`.
+- `resizePatches(session, point, freeAspect, measureText)` computes size patches. With `freeAspect` false, the default, a corner handle keeps an image's aspect ratio; pass whether Shift is held. The optional `measureText` measures text with your page's font. The default uses core's estimate.
+
+Store a session in your gesture state, along with the `pointerId` of the press:
+
+- a drag as `{ type: "dragging", ...session, pendingEdit: null, pointerId }`
+- a resize as `{ type: "resizing", ...session, pointerId }`
+
+Then drive it with reducer actions:
+
+1. Dispatch `BEGIN_HISTORY` when the gesture starts.
+2. On each move from that pointer, dispatch `UPDATE_ELEMENTS` with the patches and `reanchor: true`.
+3. On that pointer's release, dispatch `END_HISTORY`.
+4. On Escape, `pointercancel` or lost pointer capture, dispatch `CANCEL_HISTORY`.
+
+```ts
+const session = startDrag(state.document.elements, [...state.selectedIds], start);
+dispatch({ type: "BEGIN_HISTORY" });
+dispatch({ type: "UPDATE_ELEMENTS", updates: dragPatches(session, current), reanchor: true });
+dispatch({ type: "END_HISTORY" });
+```
+
+Here `start` and `current` are canvas points, for example from `screenToCanvas`.
+
+Bound connectors are re-anchored in the same reducer step, so the release needs no extra endpoint updates. The exported `Gesture`, `DragSession` and `ResizeSession` types describe the stored data. To tell what a gesture is doing, check its `type`.
+
+## Connector previews
+
+`useArrowCreation(elements: DiagramElement[], dispatch: Dispatch<CanvasAction>, snapThreshold?: number)` derives its preview from the current elements and from the start point, pointer position and Shift state it stores.
+
+| Return | Description |
+| --- | --- |
+| `handleArrowClick(kind, point, snapThreshold?, constrain?, explicitHit?)` | The first click sets the start. The second places the connector with `PLACE_ELEMENT`. |
+| `updatePreview(kind, point, snapThreshold?, constrain?)` | Moves the preview's end to the pointer. |
+| `setShiftSnap(constrain)` | Turns 22.5° snapping on or off without a pointer move. |
+| `cancelArrow()` | Drops a placed start point. |
+| `arrowStart` | The placed start, or `null`. |
+| `previewStart`, `previewEnd` | Ends of the preview, or `null`. |
+
+The third argument is the current snapping distance in canvas units, for example a distance in screen pixels divided by zoom. Without it, the threshold from the latest `updatePreview` call is used.
+
+Cancel creation when the user leaves the arrow and line tools, as `useCanvasInteraction` does.
+
+<Cards>
+  <Card title="Core API" href="/docs/reference/core-api" />
+  <Card title="Upgrading to 0.3" href="/docs/upgrading" />
+  <Card title="Changelog" href="/docs/changelog" />
+</Cards>
