@@ -1,0 +1,90 @@
+---
+title: Keyboard shortcuts
+description: Every key and pointer shortcut in DiagramCanvas, on Mac and other platforms
+---
+
+This page lists every shortcut in `DiagramCanvas`, with the Mac form and the form for Windows and Linux.
+
+Press **?** in the editor, or click the keyboard button, to open the same list as a panel. The panel is built from the same table as the keys, so the two always match.
+
+## Focus
+
+Every key below works only while focus is inside the editor. Press the canvas or pass `autoFocus` to give it focus. See [Keyboard and focus](/docs/reference/editor-interactions#keyboard-and-focus).
+
+- Pointer shortcuts (scroll, pinch, click and drag) work without focus.
+- In a text field, the field keeps every key and none of these shortcuts apply. The editor's own text box is the one exception: Escape finishes editing there, and the text size keys still work.
+- On a focused toolbar button, Space and Enter press the button. Other shortcuts still work.
+
+## Pan and zoom
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Pan | Two-finger scroll | Two-finger scroll |
+| Pan | Space + drag | Space + drag |
+| Zoom (trackpad) | Pinch | Pinch |
+| Zoom (fine) | Ctrl + scroll or ⌘ + scroll | Ctrl + scroll |
+| Zoom (mouse) | Scroll wheel | Scroll wheel |
+| Zoom in | ⌘ + `+` or ⌘ + `=` | Ctrl + `+` or Ctrl + `=` |
+| Zoom out | ⌘ + `-` or ⌘ + `_` | Ctrl + `-` or Ctrl + `_` |
+| Zoom to fit | Shift + 1 | Shift + 1 |
+| Zoom to 100% | Shift + 0 | Shift + 0 |
+
+- Zoom in and out step through 10, 25, 50, 75, 100, 150, 200, 300, 400 and 500%, around the centre of the canvas.
+- Ctrl/⌘ + `+` and `-` only zoom the canvas while it has focus. Elsewhere they zoom the page as usual.
+- Shift + 1 and Shift + 0 are matched by physical key, so they work on layouts where Shift + 1 types another character.
+- Space starts a pan only while no text is being edited.
+
+## Select
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Add to or remove from the selection | Shift + click | Shift + click |
+| Box select | Drag on empty canvas | Drag on empty canvas |
+| Add to box selection | Shift + drag | Shift + drag |
+
+## Draw
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Straight arrow or line (22.5° steps) | Hold Shift | Hold Shift |
+| Edit text | Double-click | Double-click |
+| Text size up | ⌘ + Shift + `>` | Ctrl + Shift + `>` |
+| Text size down | ⌘ + Shift + `<` | Ctrl + Shift + `<` |
+
+- Text size keys change selected text elements and shape labels. They also work while you type in the editor's text box.
+- Text size keys are matched by physical key (the `.` and `,` keys), so the layout doesn't matter.
+
+## Edit
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Copy | ⌘ + C | Ctrl + C |
+| Cut | ⌘ + X | Ctrl + X |
+| Paste | ⌘ + V | Ctrl + V |
+| Group selection | ⌘ + G | Ctrl + G |
+| Ungroup | ⌘ + Shift + G | Ctrl + Shift + G |
+| Undo | ⌘ + Z | Ctrl + Z |
+| Redo | ⌘ + Shift + Z | Ctrl + Shift + Z or Ctrl + Y |
+| Delete selection | Delete or Backspace | Delete or Backspace |
+
+- Copy with nothing selected, and copy or cut without the browser's Clipboard API, leave the key to the browser.
+- Cut, group, ungroup and delete need a selection. Without one, the key is left to the browser.
+- Group and ungroup leave the key to the browser when they would change nothing.
+- Paste is not a key binding. The editor reads the browser's paste event, so there is no permission prompt.
+- On Mac, Ctrl also works in place of ⌘ in every shortcut on this page, except that Ctrl + Y does not redo. Paste needs ⌘ + V, since it comes from the browser's paste event.
+- Chords with Ctrl or ⌘ don't fire when Alt or Option is also held.
+
+## Panel and cancel
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Show or hide the shortcuts panel | `?` or Shift + `/` | `?` or Shift + `/` |
+| Close the panel, or cancel the gesture in progress | Escape | Escape |
+
+With the panel open, one Escape closes it and also cancels any gesture in progress. Escape cancels drags, resizes, strokes, box selections, pans and a half-drawn arrow or line. See [Gestures](/docs/reference/editor-interactions#gestures).
+
+<Cards>
+  <Card title="Editor interactions" href="/docs/reference/editor-interactions" />
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" />
+  <Card title="Document format" href="/docs/reference/document-format" />
+</Cards>

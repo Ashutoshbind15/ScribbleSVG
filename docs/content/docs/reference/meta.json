@@ -4,6 +4,7 @@
     "diagram-canvas",
     "diagram-renderer",
     "editor-interactions",
+    "keyboard-shortcuts",
     "core-api",
     "custom-editor-ui"
   ]
