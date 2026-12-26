@@ -18,18 +18,18 @@ export type {
   DiagramElement,
   Viewport,
   DiagramDocument,
-} from "./types";
-export { isConnector, isBindable, isLabeledShape } from "./types";
+} from "./types.js";
+export { isConnector, isBindable, isLabeledShape } from "./types.js";
 
 // Validation
 export {
   parseDiagramDocument,
   isDiagramDocument,
   isDiagramElement,
-} from "./validation";
+} from "./validation.js";
 
 // Geometry
-export type { Bounds, ConnectionPoint } from "./geometry";
+export type { Bounds, ConnectionPoint } from "./geometry.js";
 export {
   TEXT_LINE_HEIGHT,
   TEXT_CHAR_WIDTH,
@@ -42,14 +42,14 @@ export {
   getAnchorPoint,
   constrainToStraightAngle,
   scaleFontSizeForResize,
-} from "./geometry";
+} from "./geometry.js";
 
 // Rendering
-export type { RoughPathData } from "./render";
-export { getElementRoughPaths } from "./render";
+export type { RoughPathData } from "./render.js";
+export { getElementRoughPaths } from "./render.js";
 
 // Seed
-export { generateSeed } from "./seed";
+export { generateSeed } from "./seed.js";
 
 // Constants
 export {
@@ -57,4 +57,4 @@ export {
   DEFAULT_SHAPE_LABEL_FONT_SIZE,
   DEFAULT_TEXT_FONT_SIZE,
   EMPTY_DOCUMENT,
-} from "./constants";
+} from "./constants.js";

@@ -12,22 +12,22 @@ import {
   resolveDiagramColors,
   type DiagramColorPreset,
   type DiagramColors,
-} from "./colors";
-import { IconArtwork } from "./editor/IconArtwork";
-import { ImageArtwork } from "./editor/ImageArtwork";
-import type { DiagramIcon } from "./icons";
+} from "./colors.js";
+import { IconArtwork } from "./editor/IconArtwork.js";
+import { ImageArtwork } from "./editor/ImageArtwork.js";
+import type { DiagramIcon } from "./icons.js";
 
 export type {
   DiagramColors,
   DiagramColorPreset,
   ResolveDiagramColorsOptions,
-} from "./colors";
+} from "./colors.js";
 export {
   DEFAULT_DIAGRAM_COLORS,
   DIAGRAM_COLOR_PRESETS,
   resolveDiagramColors,
-} from "./colors";
-export type { DiagramIcon } from "./icons";
+} from "./colors.js";
+export type { DiagramIcon } from "./icons.js";
 
 const DIAGRAM_PADDING = 24;
 const EMPTY_STATE_WIDTH = 240;

@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { getElementBounds, type Bounds, type DiagramElement } from "@scribblesvg/core";
-import type { EditingTarget } from "./InlineTextEditor";
-import { getSelectionOutlines } from "./groups";
-import { getElementsBounds, getGroupSelectionBounds } from "./hit-test";
+import type { EditingTarget } from "./InlineTextEditor.js";
+import { getSelectionOutlines } from "./groups.js";
+import { getElementsBounds, getGroupSelectionBounds } from "./hit-test.js";
 
 interface SelectionOverlayProps {
   elements: DiagramElement[];

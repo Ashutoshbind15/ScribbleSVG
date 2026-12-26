@@ -8,14 +8,14 @@ import {
   type Bounds,
   type DiagramElement,
 } from "@scribblesvg/core";
-import { getElementsBounds, type HandlePosition } from "./hit-test";
-import { isCornerHandle, lockAspectRatio } from "./aspect-ratio";
+import { getElementsBounds, type HandlePosition } from "./hit-test.js";
+import { isCornerHandle, lockAspectRatio } from "./aspect-ratio.js";
 import {
   computeGroupScale,
   getGroupScalePatches,
   getMinGroupScale,
   getScaleAnchor,
-} from "./group-scale";
+} from "./group-scale.js";
 
 /** Minimum size constraint for shapes */
 const MIN_SIZE = 20;

@@ -8,10 +8,10 @@ import {
   type ImageElement,
   type Viewport,
 } from "@scribblesvg/core";
-import { getBoundArrowAnchorUpdates } from "./arrowAnchors";
-import { screenToCanvas } from "./coordinate-utils";
-import { fitImageToViewport } from "./image-fit";
-import { fitViewport, zoomAround } from "./zoom";
+import { getBoundArrowAnchorUpdates } from "./arrowAnchors.js";
+import { screenToCanvas } from "./coordinate-utils.js";
+import { fitImageToViewport } from "./image-fit.js";
+import { fitViewport, zoomAround } from "./zoom.js";
 
 // ── Tool types ──
 

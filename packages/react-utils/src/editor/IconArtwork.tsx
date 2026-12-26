@@ -3,7 +3,7 @@ import {
   getIconRenderMode,
   parseIconSvg,
   type DiagramIcon,
-} from "../icons";
+} from "../icons.js";
 
 interface IconArtworkProps {
   iconId: string;

@@ -4,12 +4,12 @@
  * its pointer-up releases it; pointercancel, lost capture or Escape abort it.
  */
 import type { Bounds, DiagramElement, Viewport } from "@scribblesvg/core";
-import { boundsFromPoints, HANDLE_CURSORS } from "./hit-test";
-import type { CanvasAction } from "./useCanvasReducer";
+import { boundsFromPoints, HANDLE_CURSORS } from "./hit-test.js";
+import type { CanvasAction } from "./useCanvasReducer.js";
 
-import type { DragSession } from "./drag";
-import type { ResizeSession } from "./resize";
-import type { DrawSession } from "./draw";
+import type { DragSession } from "./drag.js";
+import type { ResizeSession } from "./resize.js";
+import type { DrawSession } from "./draw.js";
 
 type Point = { x: number; y: number };
 

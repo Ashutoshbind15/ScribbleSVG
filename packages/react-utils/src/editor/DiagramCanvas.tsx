@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RedoIcon, UndoIcon } from "./toolbarIcons";
+import { RedoIcon, UndoIcon } from "./toolbarIcons.js";
 import {
   DEFAULT_SHAPE_LABEL_FONT_SIZE,
   DEFAULT_TEXT_FONT_SIZE,
@@ -11,34 +11,34 @@ import {
   type Bounds,
   type DiagramDocument,
 } from "@scribblesvg/core";
-import { measureImage } from "./image-fit";
-import { useCanvasReducer } from "./useCanvasReducer";
-import { getViewBox } from "./coordinate-utils";
-import { ElementRenderer } from "./ElementRenderer";
-import { SelectionOverlay } from "./SelectionOverlay";
-import { MarqueeOverlay } from "./MarqueeOverlay";
-import { ResizeHandles } from "./ResizeHandles";
-import { CORNER_HANDLES, getGroupSelectionBounds } from "./hit-test";
-import { ConnectionPoints } from "./ConnectionPoints";
-import { ArrowPreview } from "./ArrowPreview";
-import { InlineTextEditor } from "./InlineTextEditor";
-import { Toolbar } from "./Toolbar";
-import { TextSizeGrip } from "./TextSizeGrip";
-import { KeyboardShortcuts } from "./KeyboardShortcuts";
+import { measureImage } from "./image-fit.js";
+import { useCanvasReducer } from "./useCanvasReducer.js";
+import { getViewBox } from "./coordinate-utils.js";
+import { ElementRenderer } from "./ElementRenderer.js";
+import { SelectionOverlay } from "./SelectionOverlay.js";
+import { MarqueeOverlay } from "./MarqueeOverlay.js";
+import { ResizeHandles } from "./ResizeHandles.js";
+import { CORNER_HANDLES, getGroupSelectionBounds } from "./hit-test.js";
+import { ConnectionPoints } from "./ConnectionPoints.js";
+import { ArrowPreview } from "./ArrowPreview.js";
+import { InlineTextEditor } from "./InlineTextEditor.js";
+import { Toolbar } from "./Toolbar.js";
+import { TextSizeGrip } from "./TextSizeGrip.js";
+import { KeyboardShortcuts } from "./KeyboardShortcuts.js";
 import {
   handleShortcutKey,
   isApplePlatform,
   isTextEntry,
   type Command,
-} from "./keymap";
-import { useHeldModifiers } from "./useHeldModifiers";
-import { clipboardWriteNotice, type ClipboardWriteAction } from "./clipboard";
-import { measureDomTextSize } from "./measureDomText";
-import { useCanvasInteraction } from "./useCanvasInteraction";
-import { groupPatches, ungroupPatches } from "./groups";
-import { partitionIconCatalog, type DiagramIcon } from "../icons";
-import { ZoomControls } from "./ZoomControls";
-import { fitViewport, stepZoom, zoomAround } from "./zoom";
+} from "./keymap.js";
+import { useHeldModifiers } from "./useHeldModifiers.js";
+import { clipboardWriteNotice, type ClipboardWriteAction } from "./clipboard.js";
+import { measureDomTextSize } from "./measureDomText.js";
+import { useCanvasInteraction } from "./useCanvasInteraction.js";
+import { groupPatches, ungroupPatches } from "./groups.js";
+import { partitionIconCatalog, type DiagramIcon } from "../icons.js";
+import { ZoomControls } from "./ZoomControls.js";
+import { fitViewport, stepZoom, zoomAround } from "./zoom.js";
 
 // ── Wheel zoom sensitivity ──
 /** Trackpad pinch (browser sets ctrlKey without a physical Ctrl press). */

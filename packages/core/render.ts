@@ -1,4 +1,4 @@
-import rough from "roughjs";
+import rough from "./rough.js";
 import type {
   DiagramElement,
   RectangleElement,
@@ -8,9 +8,9 @@ import type {
   ArrowElement,
   LineElement,
   FreedrawElement,
-} from "./types";
-import { getDiamondVertices, getElementBounds } from "./geometry";
-import { FREEDRAW_STROKE_WIDTH, getStrokePathData } from "./freedraw";
+} from "./types.js";
+import { getDiamondVertices, getElementBounds } from "./geometry.js";
+import { FREEDRAW_STROKE_WIDTH, getStrokePathData } from "./freedraw.js";
 
 // ── Public types ──
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Bounds } from "@scribblesvg/core";
-import { scaleFontSizeFromGrip } from "./text-size";
+import { scaleFontSizeFromGrip } from "./text-size.js";
 
 interface TextSizeGripProps {
   /** Box around the text's glyphs (canvas coords) */

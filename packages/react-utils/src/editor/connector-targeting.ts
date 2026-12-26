@@ -5,7 +5,7 @@ import {
   isBindable,
   type DiagramElement,
 } from "@scribblesvg/core";
-import { hitTest, hitTestConnectionPoint, type ConnectionPointHit } from "./hit-test";
+import { hitTest, hitTestConnectionPoint, type ConnectionPointHit } from "./hit-test.js";
 
 export type ConnectorKind = "arrow" | "line";
 
