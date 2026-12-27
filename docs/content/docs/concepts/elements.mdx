@@ -90,7 +90,7 @@ The points are stored as drawn, after the editor's smoothing. Nothing is smoothe
 
 An `icon` element stores only an `iconId`. The artwork comes from the `icons` catalog you pass to the editor and the renderer, so pass the same catalog to both. An id with no match in the catalog draws as a dashed "Missing icon" placeholder.
 
-The catalog's SVG markup is trusted input from your app. A diagram document can't carry SVG markup, so saving and loading documents is not a way to inject script. Don't put SVG that your users uploaded into the catalog without sanitizing it first. See [Icons](/docs/guides/icons).
+The catalog's SVG markup is trusted input from your app. Because a document holds only the `iconId`, loading a document can't add markup to the catalog. Don't put SVG that your users uploaded into the catalog without sanitizing it first. See [Icons](/docs/guides/icons).
 
 ## Images
 
