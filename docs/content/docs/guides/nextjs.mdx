@@ -76,7 +76,7 @@ The editor's autosave sends `PUT` requests to `/api/diagrams/[id]`. The route ha
 
 ## Show diagrams in a server component
 
-`DiagramRenderer` needs no `"use client"` and no client JavaScript. Render it straight from a server component, for example on a page that shows a diagram next to an order's details.
+`DiagramRenderer` needs no `"use client"`. Render it straight from a server component, for example on a page that shows a diagram next to an order's details.
 
 ```tsx title="app/orders/[id]/page.tsx"
 import { parseDiagramDocument } from "@scribblesvg/core";
@@ -91,13 +91,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   return (
     <article>
       <h1>Order flow</h1>
-      <DiagramRenderer document={document} icons={serviceIcons} forExport />
+      <DiagramRenderer document={document} icons={serviceIcons} />
     </article>
   );
 }
 ```
 
-Pass `forExport` when a diagram might contain images. Without it, the renderer shows a loading placeholder for each image, which needs client state, and the page fails to render on the server. With it, images are drawn straight away.
+A diagram without images sends no client JavaScript. Each image is a small client component that shows a "Loading image" placeholder until the browser has loaded it, or "Image unavailable" if it fails. To draw images straight away, without placeholders or client JavaScript, pass `forExport`.
 
 ## Serve diagrams as SVG
 
@@ -116,32 +116,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
 }
 ```
-
-## Images on server-rendered pages
-
-In 0.3, an image in a diagram that is part of the first render of a Next.js page can stay behind its "Loading image" placeholder. The browser loads the image before React is listening for it. This affects the editor, and the renderer when it runs in a client component without `forExport`.
-
-Until that is fixed, render the editor after hydration with a small wrapper.
-
-```tsx title="app/diagrams/[id]/after-hydration.tsx"
-"use client";
-
-import { useEffect, useState, type ReactNode } from "react";
-
-export function AfterHydration({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
-  return hydrated ? children : fallback;
-}
-```
-
-```tsx
-<AfterHydration fallback={<p>Loading diagram...</p>}>
-  <DiagramEditor key={id} diagramId={id} initialDocument={document} />
-</AfterHydration>
-```
-
-Diagrams without images don't need it.
 
 <Cards>
   <Card title="Save and load" href="/docs/guides/save-and-load" description="The autosave hook and the save route" />
