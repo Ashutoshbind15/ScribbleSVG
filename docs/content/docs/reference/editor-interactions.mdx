@@ -1,0 +1,132 @@
+---
+title: Editor interactions
+description: How DiagramCanvas responds to pointers, keys, focus, the clipboard and groups
+---
+
+This page describes how `DiagramCanvas` behaves when people draw, zoom, select, copy and group.
+
+Every key is listed in [Keyboard shortcuts](/docs/reference/keyboard-shortcuts).
+
+## Drawing
+
+- Pick a shape, icon, text, arrow, line or pencil tool in the toolbar, then click or drag on the canvas.
+- Hold **Shift** while drawing an arrow or line to snap it to 22.5° steps.
+- The **pencil** draws freehand strokes. It stays active between strokes, so you can draw one after another. Each stroke is one undo step.
+- While the pencil is active, a toggle beside it turns smoothing on or off. Smoothing evens out hand wobble but keeps deliberate corners sharp, so detailed drawings keep their shape. It starts on each time the editor mounts.
+- Click a selected shape or text element again to edit its text. Double-click the canvas with the select tool to add free text there.
+- While you edit text, Enter adds a new line, and Escape or clicking elsewhere finishes editing.
+- The selection box and resizing of standalone text follow the text's real glyph size, so the bounds stay tight after a font size change.
+
+## Zoom
+
+How scrolling and pinching behave depends on the device:
+
+- A trackpad pinch, or **Ctrl/⌘ + scroll**, zooms at the pointer.
+- A mouse scroll wheel zooms at the pointer.
+- A two-finger trackpad scroll pans the canvas.
+
+The zoom card in the bottom-right corner of the canvas has:
+
+- a slider from 10% to 500% on a log scale, with a soft stop at 100%
+- **Zoom to fit**, which frames all content. It zooms out to fit, but never zooms in past 100%.
+- a reset button that shows the current zoom. It is highlighted whenever zoom isn't 100%, and a click returns to 100%.
+
+The slider and buttons zoom around the centre of the canvas. With the slider focused, the arrow keys and Page Up or Page Down step through the zoom levels, and Home and End go to 10% and 500%.
+
+The zoom keys step through 10, 25, 50, 75, 100, 150, 200, 300, 400 and 500%. **Shift + 1** zooms to fit and **Shift + 0** resets to 100%.
+
+Pass `fitOnLoad` to frame the initial document when the editor mounts, instead of using the viewport saved in the document. Here `document` is a `DiagramDocument` you loaded.
+
+```tsx
+<DiagramCanvas initialDocument={document} fitOnLoad />
+```
+
+The viewport (pan and zoom) is saved in the document and reported through `onChange`, but it is not part of undo history.
+
+## Panning
+
+Drag with the middle mouse button, or hold **Space** and drag, to pan with any tool. A two-finger trackpad scroll pans too.
+
+## Resizing images
+
+Dragging an image's corner handle keeps its aspect ratio. Hold **Shift** while dragging a corner to stretch it freely. The edge handles always stretch one side.
+
+## Resizing pencil strokes
+
+When a pencil stroke's width or height on screen is smaller than a resize handle, only the two end handles appear. Drag an end to stretch the stroke, or the middle to move it. If both dimensions are smaller than a handle, you can still move the stroke.
+
+- Zoom in to reveal more handles.
+- Perfectly horizontal or vertical strokes can only stretch along their length.
+- Dots have no resize handles.
+
+## Gestures
+
+Each drag, resize, group scale, shape or icon drag-out, pencil stroke, box selection and pan follows the one pointer that started it.
+
+- Other pointers can't affect it. A second finger, a resting palm or a pen beside a touch is ignored until the gesture ends, so it can't bend a stroke or drop a drag.
+- **Escape** cancels the gesture in progress, whatever it is. The elements and selection go back to how they were at the press, and no undo step is left. A pan stops where it is, since the viewport isn't in history.
+- Escape also drops an arrow or line whose first point is placed.
+- When the browser takes the pointer away, the gesture is cancelled the same way. This happens on `pointercancel` or lost pointer capture, for example after a system gesture, palm rejection, a dialog, or switching windows.
+- If a release never arrives, the next press from the same pointer cancels the gesture. So does a mouse move with no button held. That press does nothing else; press again to start something new.
+
+## Keyboard and focus
+
+Shortcuts only reach the editor while focus is inside it. Keys typed elsewhere on your page, such as in a form field or in a second editor, never change the diagram.
+
+- The canvas is focusable (`tabIndex={0}`). It shows a focus ring only for keyboard focus (`:focus-visible`).
+- Pressing anywhere in the editor, including toolbar buttons and the zoom card, gives the canvas focus.
+- Tabbing to a toolbar button leaves focus on the button. Shortcuts still work there, except Space and Enter, which press the button.
+- Text fields keep all their keys. That covers any input, textarea, select or contenteditable you render inside the editor, and the editor's own text box, where only Escape (finish editing) and the text size keys still act.
+- When focus leaves the editor, the selection is cleared. A held Space (pan) or Shift (snap) is released, so it can't stay stuck on.
+- Switching to another window or tab keeps the selection.
+- Scrolling, pinching and Ctrl/⌘ + scroll work without focus.
+
+Pass `autoFocus` to focus the canvas on mount, so shortcuts work before the first click. Use it when the editor is the main thing on the page. Leave it off when the editor sits among other content, since it takes focus from the rest of the page. Here `save` is your own function that stores the document.
+
+```tsx
+<DiagramCanvas autoFocus onChange={save} />
+```
+
+## Copy and paste
+
+Copy and paste go through the system clipboard only, so a copy works across editors and browser tabs.
+
+- **Ctrl/⌘ + C** copies the selection, plus any connector with both ends in it.
+- **Ctrl/⌘ + X** copies the selection and removes it right away.
+- Copy and cut need the browser's Clipboard API, which is only available on HTTPS or localhost. Without it they do nothing, and the key is left to the browser.
+- If the browser refuses the clipboard write, the editor shows a notice in the bottom left for a few seconds. After a cut, Undo brings the selection back.
+- **Ctrl/⌘ + V** pastes while the editor has focus. It reads the browser's paste event, so there is no permission prompt.
+- Clipboard content that isn't copied diagram elements, such as plain text or a URL, is ignored. Copied elements are validated before they are pasted, and one invalid element rejects the paste.
+- In a text field, paste works as usual.
+- Pasting the same copy again places each new copy a step further down and to the right. Copying or cutting starts the steps over.
+- Pasting never writes to the clipboard.
+
+## Deleting
+
+**Delete** or **Backspace** removes the selection, along with every connector bound to a removed element. Cut removes the same set.
+
+## Groups
+
+Group elements to select, move and scale them as one. A group is stored as a shared `groupId` on its members. See [Elements](/docs/concepts/elements).
+
+| Action | Result |
+| --- | --- |
+| Ctrl/⌘ + G with two or more selected | Group them. Any groups among them merge into one. |
+| Ctrl/⌘ + Shift + G | Ungroup everything selected. |
+| Click a member | Select the whole group. |
+| Double-click a member while its group is selected | Select only that member. |
+| Click that member again | Edit its text. |
+| Shift + click a member | Add or remove the whole group. |
+| Box select touching any member | Select the whole group. |
+
+A selected group is drawn as one object: a single box with corner handles, without a box around each member. When the selection holds more than one object, such as several groups or a group with loose elements, each group gets one dashed box and each loose element its own, inside the selection box.
+
+- Grouping and ungrouping are one undo step each.
+- When they would change nothing, such as with one element selected or a selection that is already one group, the key is left to the browser.
+- Pasting a group makes a new group, separate from the one copied.
+
+<Cards>
+  <Card title="Keyboard shortcuts" href="/docs/reference/keyboard-shortcuts" />
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" />
+  <Card title="Document format" href="/docs/reference/document-format" />
+</Cards>

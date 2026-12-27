@@ -1,0 +1,78 @@
+---
+title: Icons
+description: Add your own icon set to the editor toolbar and the renderer
+---
+
+This guide gives the editor a set of icons people can place on the canvas, and shows the same icons in the renderer.
+
+## Define an icon catalog
+
+Icons come from a catalog you supply: an array of `DiagramIcon` entries. Each one has an `iconId`, its SVG markup, and optionally a `label` and a default size.
+
+```ts
+import type { DiagramIcon } from "@scribblesvg/react-utils/icons";
+
+export const serviceIcons: DiagramIcon[] = [
+  {
+    iconId: "database",
+    label: "Database",
+    defaultWidth: 64,
+    defaultHeight: 72,
+    svg: `<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g></svg>`,
+  },
+  {
+    iconId: "queue",
+    label: "Message queue",
+    svg: `<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M8 7v10M14 7v10"/></g></svg>`,
+  },
+  {
+    iconId: "user",
+    label: "Customer",
+    defaultWidth: 56,
+    defaultHeight: 56,
+    svg: `<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" fill="none" stroke="currentColor" stroke-width="1.5"/>`,
+  },
+];
+```
+
+`svg` is either a full `<svg>` string or just the inner markup. From a full string only the `viewBox` is kept, and any other attribute on the outer `<svg>` tag is dropped, so put `fill`, `stroke` and `stroke-width` on the shapes or on a `<g>` around them. Inner markup is drawn in a `0 0 24 24` box. Use `currentColor` for strokes and fills so icons follow the diagram's text color.
+
+Define the catalog once, outside your components, and use the same array everywhere diagrams appear.
+
+## Let people place icons
+
+Pass the catalog to `DiagramCanvas` as `icons`.
+
+```tsx
+<DiagramCanvas initialDocument={document} onChange={save} icons={serviceIcons} />
+```
+
+Each icon gets a toolbar button after the built-in shapes, showing a small preview of its SVG with its `label` as the tooltip. Pick one, then click the canvas to place it at its default size, or drag to size it. Without `defaultWidth` and `defaultHeight`, an icon is placed at 150 by 80. Like shapes, icons can be resized, connected with arrows and given a label by double-clicking.
+
+Entries with an empty `iconId` or `svg`, or a repeated `iconId`, are skipped. The editor then shows a "Skipped N invalid icons" notice at the bottom left of the canvas; hover it to see each reason.
+
+## Show icons in the renderer
+
+The document stores only each icon's `iconId`, never its artwork. Pass the same catalog to `DiagramRenderer` so the ids resolve.
+
+```tsx
+<DiagramRenderer document={document} icons={serviceIcons} />
+```
+
+## Missing icons
+
+An `iconId` that isn't in the catalog renders as a dashed box reading "Missing icon: database". It shows in the editor in red, and in the renderer in the diagram's text color. The document keeps the id, so the icon comes back as soon as the catalog has it again.
+
+Treat icon ids as permanent. Renaming or removing one breaks every saved diagram that uses it, in the editor and the renderer alike.
+
+## Trusted and user-supplied SVG
+
+Catalog SVG is inserted into the page as markup. Treat it as trusted host input: icons you bundle with your app, or markup an administrator curates.
+
+The editor and renderer strip `<script>` tags and inline event handlers from catalog SVG, but that is not a sanitizer. Don't put SVG that your users upload into `icons` without sanitizing it first. To let people add their own artwork, use [images](/docs/guides/images) instead. An image is loaded through an SVG `<image>`, which never runs scripts from the file.
+
+<Cards>
+  <Card title="Colors and themes" href="/docs/guides/colors-and-themes" description="Choose stroke and text colors" />
+  <Card title="Images" href="/docs/guides/images" description="Let people upload images into a diagram" />
+  <Card title="Elements" href="/docs/concepts/elements" description="What an icon element stores" />
+</Cards>

@@ -1,0 +1,124 @@
+---
+title: Next.js and server rendering
+description: Use the editor and renderer in a Next.js App Router app
+---
+
+This guide adds the editor and the read-only renderer to a Next.js App Router app, loads diagrams in a server component, and serves them as SVG.
+
+## Install
+
+```bash
+npm install @scribblesvg/core @scribblesvg/react-utils
+```
+
+The packages work with React 18 and 19. This guide was tested with Next.js 16.5 and React 19.2.
+
+## Add the editor in a client component
+
+Put the editor in a component of your own that starts with `"use client"`. It needs one because it passes functions, such as `onChange`, to `DiagramCanvas`, and a server component can't pass functions to a client component. Import `editor.css` here, or in `app/layout.tsx`.
+
+This editor saves with the `useDiagramAutosave` hook from [Save and load](/docs/guides/save-and-load#save-to-your-api), copied into `app/diagrams/[id]/use-diagram-autosave.ts`, and places icons from the `serviceIcons` catalog in [Icons](/docs/guides/icons), saved as `lib/icons.ts`.
+
+```tsx title="app/diagrams/[id]/diagram-editor.tsx"
+"use client";
+
+import "@scribblesvg/react-utils/editor.css";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import type { DiagramDocument } from "@scribblesvg/core";
+import { serviceIcons } from "@/lib/icons";
+import { useDiagramAutosave } from "./use-diagram-autosave";
+
+export function DiagramEditor({
+  diagramId,
+  initialDocument,
+}: {
+  diagramId: string;
+  initialDocument: DiagramDocument;
+}) {
+  const { save, status } = useDiagramAutosave(diagramId, initialDocument);
+
+  return (
+    <div style={{ display: "grid", gridTemplateRows: "auto minmax(0, 1fr)", height: "100vh" }}>
+      <p role="status">{status === "error" ? "Not saved" : status === "saving" ? "Saving..." : "Saved"}</p>
+      <DiagramCanvas
+        initialDocument={initialDocument}
+        onChange={save}
+        icons={serviceIcons}
+        autoFocus
+      />
+    </div>
+  );
+}
+```
+
+`@scribblesvg/react-utils/editor` itself starts with `"use client"`. So a server component can also render `DiagramCanvas` directly, as long as it passes only data: `initialDocument`, `icons`, `className`, `autoFocus` and `fitOnLoad`. Edits made there go nowhere, so this suits a demo more than a real editor.
+
+## Load the diagram in a server component
+
+The page is a server component. It reads the stored diagram, validates it with `parseDiagramDocument`, and hands it to the editor. A document is plain JSON, so it passes from server to client as it is. `readDiagram(id)` stands for your own data access.
+
+```tsx title="app/diagrams/[id]/page.tsx"
+import { parseDiagramDocument } from "@scribblesvg/core";
+import { readDiagram } from "@/lib/diagrams";
+import { DiagramEditor } from "./diagram-editor";
+
+export default async function DiagramPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const document = parseDiagramDocument(await readDiagram(id));
+
+  return <DiagramEditor key={id} diagramId={id} initialDocument={document} />;
+}
+```
+
+If the stored JSON is invalid, `parseDiagramDocument` throws and Next.js shows your nearest `error.tsx`, so the editor never opens on a broken or empty diagram. The `key` mounts a fresh editor for each diagram, since the editor reads `initialDocument` only once.
+
+The editor's autosave sends `PUT` requests to `/api/diagrams/[id]`. The route handler in [Validate on the server too](/docs/guides/save-and-load#validate-on-the-server-too) works as written in `app/api/diagrams/[id]/route.ts`.
+
+## Show diagrams in a server component
+
+`DiagramRenderer` needs no `"use client"`. Render it straight from a server component, for example on a page that shows a diagram next to an order's details.
+
+```tsx title="app/orders/[id]/page.tsx"
+import { parseDiagramDocument } from "@scribblesvg/core";
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+import { readDiagram } from "@/lib/diagrams";
+import { serviceIcons } from "@/lib/icons";
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const document = parseDiagramDocument(await readDiagram(id));
+
+  return (
+    <article>
+      <h1>Order flow</h1>
+      <DiagramRenderer document={document} icons={serviceIcons} />
+    </article>
+  );
+}
+```
+
+A diagram without images sends no client JavaScript. Each image is a small client component that shows a "Loading image" placeholder until the browser has loaded it, or "Image unavailable" if it fails. To draw images straight away, without placeholders or client JavaScript, pass `forExport`.
+
+## Serve diagrams as SVG
+
+The `renderDiagramSvg` function from [Export to SVG and PNG](/docs/guides/export#render-the-svg-markup) works in a route handler, and so do the SVG and PNG downloads in a client component. Next.js refuses a static import of `react-dom/server` in App Router code, which is why that function loads it with `import()`. Keep it that way.
+
+```ts title="app/api/diagrams/[id]/svg/route.ts"
+import { parseDiagramDocument } from "@scribblesvg/core";
+import { readDiagram } from "@/lib/diagrams";
+import { serviceIcons } from "@/lib/icons";
+import { renderDiagramSvg } from "@/lib/export-diagram";
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const diagram = parseDiagramDocument(await readDiagram(id));
+  const { svg } = await renderDiagramSvg(diagram, serviceIcons);
+  return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
+}
+```
+
+<Cards>
+  <Card title="Save and load" href="/docs/guides/save-and-load" description="The autosave hook and the save route" />
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" description="Downloads and server-rendered SVG" />
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" description="Every editor prop" />
+</Cards>

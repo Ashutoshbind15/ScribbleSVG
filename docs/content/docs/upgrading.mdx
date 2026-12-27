@@ -1,0 +1,245 @@
+---
+title: Upgrading to 0.3
+description: What changes when you move from 0.2 to 0.3, by how you use the packages
+---
+
+This page tells you what to change when you upgrade from 0.2 (`@scribblesvg/core` 0.2.2 and `@scribblesvg/react-utils` 0.2.5) to 0.3.
+
+Upgrade both packages together:
+
+```bash
+pnpm add @scribblesvg/core@0.3 @scribblesvg/react-utils@0.3
+```
+
+Read the sections that match how you use the packages:
+
+1. [Apps using only `DiagramCanvas` and `DiagramRenderer`](#apps-using-only-diagramcanvas-and-diagramrenderer)
+2. [Anyone storing documents](#anyone-storing-documents)
+3. [Custom editor UIs](#custom-editor-uis)
+
+The [changelog](/docs/changelog) lists every change.
+
+## Apps using only DiagramCanvas and DiagramRenderer
+
+No prop was removed or renamed, so your code keeps working without changes. The new props are all optional:
+
+- `DiagramCanvas`: `onRequestImage`, `autoFocus` and `fitOnLoad`. See [DiagramCanvas](/docs/reference/diagram-canvas).
+- `DiagramRenderer`: `forExport`. See [DiagramRenderer](/docs/reference/diagram-renderer).
+
+### Changes you may need to act on
+
+- **Shortcuts need focus inside the editor.** In 0.2 the editor listened for keys on the whole window, so keys typed anywhere on the page could edit the diagram. Now pressing the canvas or a toolbar button gives the editor focus first. If the editor is the main thing on the page, pass `autoFocus` so shortcuts work before the first click. See [Keyboard and focus](/docs/reference/editor-interactions#keyboard-and-focus).
+- **Copy and cut need HTTPS or localhost.** Copy, cut and paste now go only through the system clipboard. On a plain HTTP page there is no Clipboard API, so copy and cut do nothing. In 0.2 they still worked inside one page.
+- **Ctrl + Y no longer redoes on Mac.** Use ⌘ + Shift + Z.
+
+### Changes people will notice
+
+- Focus leaving the editor clears the selection. Switching windows or tabs keeps it.
+- Copies paste across editors and browser tabs, and paste never asks for clipboard permission.
+- A zoom card in the bottom-right corner replaces the zoom percentage in the header. It has a slider, **Zoom to fit** and a reset button. New zoom keys go with it.
+- The "Skipped invalid icons" notice moved to the bottom left of the canvas.
+- A size grip on selected text and labels replaces the font size popup. Ctrl/⌘ + Shift + `>` and `<` step the size.
+- Double-clicking empty canvas adds text. Clicking a selected shape again edits its label.
+- A click inside a large shape, away from its outline and centre, now reaches the canvas, so a box selection can start inside a container. A box selection picks a shape only when it touches the shape's outline.
+- Escape cancels any gesture in progress and leaves no undo step.
+- New in the toolbar: the pencil, and an Image button when you pass `onRequestImage`.
+- Elements can be grouped with Ctrl/⌘ + G, and a multi-selection scales from its corner handles.
+
+Every key is listed in [Keyboard shortcuts](/docs/reference/keyboard-shortcuts).
+
+### Other fixes
+
+- `onChange` is no longer called again when you pass a new function. An inline `onChange` that updates parent state used to fire on every parent render. It still fires once on mount and then on every document change.
+- `@scribblesvg/react-utils/editor` starts with `"use client"`, so a Next.js App Router server component can import it without a wrapper.
+- The packages load in plain Node ESM, not only through bundlers.
+- If you override editor styles, note that `.scribblesvg-editor__zoom` and `.scribblesvg-editor__font-popup` no longer exist.
+
+## Anyone storing documents
+
+The document format is still `version: 1`. Every document saved by 0.2 loads in 0.3 unchanged.
+
+The other direction does not work. A document saved by 0.3 can hold elements that 0.2 doesn't know:
+
+- `image` and `freedraw` elements. On 0.2, `parseDiagramDocument` throws and `isDiagramDocument` returns `false` for a document with either, so one stroke or image makes the whole document invalid.
+- `groupId` on any element. 0.2 accepts the document but ignores the field, so a 0.2 editor moves group members one by one. Copies pasted in a 0.2 editor keep the original `groupId`, so in 0.3 they join the original group.
+
+**Upgrade every reader of documents before you ship the 0.3 editor.** Readers include server-side validation, other services that parse documents, and any page that shows diagrams with `DiagramRenderer`. Then upgrade the apps that save documents.
+
+### If your code reads elements
+
+- `DiagramElement` and `ElementType` gain `image` and `freedraw`. A `switch` over `element.type` that handles every type needs two new cases.
+- `BindableElement` now includes `image` and leaves out `freedraw`, so connectors attach to images but not to strokes. `isBindable` follows it, so it is no longer the same as `!isConnector`.
+- Elements may carry `groupId`.
+
+Every field is listed in [Document format](/docs/reference/document-format).
+
+## Custom editor UIs
+
+This section is for code that builds its own editor from `@scribblesvg/react-utils/editor` instead of using `DiagramCanvas`. Each item says what to change. The examples assume `state` and `dispatch` from `useCanvasReducer` and `svgRef` for your canvas `<svg>`. [Building your own editor UI](/docs/reference/custom-editor-ui) shows a full minimal editor.
+
+### useCanvasInteraction no longer takes the canvas size
+
+The hook reads the size from `state.size`. Drop the fourth argument and dispatch `RESIZE` when the canvas changes size.
+
+Before:
+
+```ts
+const canvas = useCanvasInteraction(state, dispatch, svgRef, size, icons);
+```
+
+After:
+
+```ts
+const canvas = useCanvasInteraction(state, dispatch, svgRef, icons);
+
+// In a ResizeObserver on the element around the <svg>:
+dispatch({ type: "RESIZE", size: { width, height } });
+```
+
+Draw the `<svg>` at `state.size.width` by `state.size.height`. With `useCanvasReducer(document, { fitOnLoad: true })`, the first `RESIZE` frames the content.
+
+### useCanvasInteraction no longer handles keys
+
+In 0.2 the hook listened on `window` for Delete, Escape, Space, undo, redo, copy, cut and paste. Now it returns commands, and you call them from a key handler on your editor's root element. Only keys pressed while focus is inside your editor reach it.
+
+After:
+
+```tsx
+const onKeyDown = (e: React.KeyboardEvent) => {
+  if (canvas.editingTarget) return;
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (mod && key === "z") dispatch({ type: e.shiftKey ? "REDO" : "UNDO" });
+  else if (mod && key === "c") { if (canvas.handleCopy()) e.preventDefault(); }
+  else if (mod && key === "x") { if (canvas.handleCut()) e.preventDefault(); }
+  else if (e.key === "Delete" || e.key === "Backspace") canvas.handleDelete();
+  else if (e.key === "Escape") canvas.cancelGesture();
+  else if (e.code === "Space" && !e.repeat) canvas.setSpaceHeld(true);
+  else if (e.key === "Shift") canvas.setShiftSnap(true);
+};
+
+const onKeyUp = (e: React.KeyboardEvent) => {
+  if (e.code === "Space") canvas.setSpaceHeld(false);
+  if (e.key === "Shift") canvas.setShiftSnap(false);
+};
+```
+
+Call `canvas.releaseHeldKeys()` when focus leaves your editor, so a held Space or Shift can't stay on. `stepSelectionFontSize(1)` and `stepSelectionFontSize(-1)` step the text size of the selection.
+
+### Paste comes from the paste event
+
+The hook no longer reads the clipboard on Ctrl/⌘ + V. Call `pasteClipboardText` from a `paste` event instead, and leave the V key alone so the browser fires that event.
+
+After:
+
+```tsx
+const onPaste = (e: React.ClipboardEvent) => {
+  if (canvas.pasteClipboardText(e.clipboardData.getData("text/plain"))) {
+    e.preventDefault();
+  }
+};
+```
+
+To show when a copy or cut didn't reach the clipboard, pass a fifth argument to `useCanvasInteraction`: `(action, written) => void`.
+
+### The in-memory clipboard is gone
+
+`getEditorClipboard`, `setEditorClipboard` and `clearEditorClipboard` are removed. Copied elements live only on the system clipboard. Use `serializeClipboard` and `parseClipboard` to write and read them yourself. `parseClipboard` now rejects text that holds any invalid element.
+
+### Wire up pointer cancel
+
+`useCanvasInteraction` returns `handlePointerCancel`. Attach it to both `onPointerCancel` and `onLostPointerCapture` on the canvas `<svg>`, so a gesture the browser interrupts is cancelled instead of staying active.
+
+After:
+
+```tsx
+<svg
+  ref={svgRef}
+  onPointerDown={canvas.handlePointerDown}
+  onPointerMove={canvas.handlePointerMove}
+  onPointerUp={canvas.handlePointerUp}
+  onPointerCancel={canvas.handlePointerCancel}
+  onLostPointerCapture={canvas.handlePointerCancel}
+  onDoubleClick={canvas.handleDoubleClick}
+/>
+```
+
+### useElementDrag and useElementResize are removed
+
+Use the pure helpers instead, and drive the undo group yourself. The patches are computed from the elements as they were when the gesture started.
+
+Before:
+
+```ts
+const drag = useElementDrag(state.document.elements, dispatch);
+drag.startDrag(ids, point);
+drag.continueDrag(nextPoint);
+drag.endDrag();
+```
+
+After:
+
+```ts
+const session = startDrag(state.document.elements, ids, point);
+dispatch({ type: "BEGIN_HISTORY" });
+dispatch({
+  type: "UPDATE_ELEMENTS",
+  updates: dragPatches(session, nextPoint),
+  reanchor: true,
+});
+dispatch({ type: "END_HISTORY" });
+```
+
+Resizing works the same way with `startResize(elements, id, handle, point)` and `resizePatches(session, point, freeAspect)`. On Escape, `pointercancel` or lost pointer capture, dispatch `CANCEL_HISTORY` instead of `END_HISTORY`. The `isDragging` and `isResizing` callbacks have no replacement: keep the session in your own state, and check whether it is set. See [Drag and resize](/docs/reference/custom-editor-ui#drag-and-resize).
+
+### useArrowCreation takes the connector kind everywhere
+
+- `updatePreview` takes the connector kind first: `updatePreview(kind, point, snapThreshold?, constrain?)`.
+- `handleArrowPointClick` is removed. Pass a connection point as the fifth argument of `handleArrowClick` instead.
+- Draw the preview from `previewStart` and `previewEnd`. The start can move while the pointer does, so don't draw from `arrowStart.point`.
+- New: `setShiftSnap(constrain)`, and an optional third argument to the hook with the current snapping distance.
+
+Before:
+
+```ts
+arrows.updatePreview(point, snapThreshold);
+arrows.handleArrowPointClick("arrow", hit.point, hit.elementId);
+```
+
+After:
+
+```ts
+arrows.updatePreview("arrow", point, snapThreshold);
+arrows.handleArrowClick("arrow", hit.point, undefined, false, hit);
+```
+
+Here `arrows` is the result of `useArrowCreation`, and `hit` is `{ elementId, point }` for the connection point that was pressed.
+
+### New members in the state and action types
+
+- `CanvasState` gains `pencilSmoothing`, `size` and `fitPending`. If you build a state by hand, for example in tests of `canvasReducer`, add them.
+- `ToolType` gains `"pencil"`.
+- `CanvasAction` gains `SET_PENCIL_SMOOTHING`, `RESIZE`, `ZOOM_AT`, `PAN_BY`, `INSERT_IMAGE`, `PLACE_ELEMENT`, `SELECT_ELEMENT` and `CANCEL_HISTORY`, and `UPDATE_ELEMENTS` takes `reanchor`.
+- `useCanvasReducer` returns `[CanvasState, Dispatch<CanvasAction>]`, which also type-checks with `@types/react` 18.
+
+An exhaustive `switch` over any of these needs the new cases. The actions are described in [useCanvasReducer](/docs/reference/custom-editor-ui#usecanvasreducer).
+
+### Hit testing behaves differently
+
+- `hitTest` prefers an element that sits inside another hit element, instead of always taking the topmost.
+- `hitTestMarquee` picks a shape only when the box touches its outline.
+- `getResizeHandles` leaves out handles that would resize a side with no length, so a flat box gets fewer than eight.
+- `hitTestResizeHandle` takes an optional list of handle positions.
+
+### Components take new optional props
+
+- `Toolbar`: `onImage`, `pencilSmoothing` and `onPencilSmoothingChange`.
+- `SelectionOverlay`: `editingTarget`, so the box follows text as it is typed.
+- `ResizeHandles`: `bounds` and `positions`, for a multi-selection's corner handles. `element` is now optional.
+- `InlineTextEditor`: `onLayoutChange`, `onTextChange` and `onFontSizeStep`. Wire them to `updateEditingLayout`, `updateEditingText` and `stepEditingFontSize` from `useCanvasInteraction`, so standalone text grows as it is typed.
+
+<Cards>
+  <Card title="Changelog" href="/docs/changelog" />
+  <Card title="Building your own editor UI" href="/docs/reference/custom-editor-ui" />
+  <Card title="Document format" href="/docs/reference/document-format" />
+</Cards>

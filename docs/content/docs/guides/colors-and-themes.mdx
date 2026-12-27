@@ -1,0 +1,115 @@
+---
+title: Colors and themes
+description: Color rendered diagrams to match your app, and style the editor
+---
+
+This guide sets the colors of rendered diagrams, follows your app's light and dark theme, and styles the editor.
+
+## Pick a preset
+
+`DiagramRenderer` takes a `colorPreset`. The default, `inherit`, draws strokes and text in `currentColor`, the text color of the element around the diagram.
+
+```tsx
+<DiagramRenderer document={document} colorPreset="dark" />
+```
+
+| Preset | Stroke | Fill | Text |
+| --- | --- | --- | --- |
+| `inherit` (default) | `currentColor` | none | `currentColor` |
+| `light` | `#1a1a1a` | none | `currentColor` |
+| `dark` | `#e5e5e5` | none | `currentColor` |
+| `darkBlue` | `#93c5fd` | `rgba(59, 130, 246, 0.06)` | `currentColor` |
+
+`darkBlue` gives soft blue strokes and a faint fill, for dark sites with a blue tint. Every preset draws text in `currentColor`, so set the text color on the surrounding element or override it.
+
+## Override single colors
+
+Pass `colors` to override any of the preset's values. Anything you leave out comes from the preset.
+
+```tsx
+<DiagramRenderer
+  document={document}
+  colorPreset="light"
+  colors={{ stroke: "#0f766e", text: "#134e4a", fill: "#f0fdfa" }}
+/>
+```
+
+| Key | Colors |
+| --- | --- |
+| `stroke` | Shape outlines, arrows, lines and pencil strokes |
+| `fill` | The inside of shapes |
+| `text` | Labels and text, and the dashed placeholders for missing icons and unavailable images |
+| `mutedTextOpacity` | The opacity of the "Empty diagram" text shown for a document with no elements |
+
+## Follow your app's theme
+
+With the default `inherit` preset, the diagram takes its color from the page. Set `color` on a wrapper, and the diagram switches with your theme.
+
+```css
+.diagram-card {
+  color: #1f2937;
+}
+
+@media (prefers-color-scheme: dark) {
+  .diagram-card {
+    color: #e5e7eb;
+  }
+}
+```
+
+```tsx
+<article className="diagram-card">
+  <DiagramRenderer document={document} />
+</article>
+```
+
+The same works with a theme class or a utility class, such as `className="text-foreground"` on the wrapper. Icons that use `currentColor` in their SVG follow the same color.
+
+## Use the colors elsewhere
+
+The presets and the function that merges them are exported from `@scribblesvg/react-utils/colors`, and again from `@scribblesvg/react-utils/renderer`. Use them to draw something next to a diagram in matching colors.
+
+```ts
+import { DIAGRAM_COLOR_PRESETS, resolveDiagramColors } from "@scribblesvg/react-utils/colors";
+
+const legendColors = resolveDiagramColors({ preset: "darkBlue", colors: { text: "#dbeafe" } });
+const darkStroke = DIAGRAM_COLOR_PRESETS.dark.stroke;
+```
+
+`DEFAULT_DIAGRAM_COLORS` is the `inherit` preset.
+
+## Style the editor
+
+The editor has no `colors` or `colorPreset` prop and no dark mode. Diagram strokes are always drawn in black, and text uses the editor's foreground color, so keep the canvas light even in a dark app. The renderer's colors don't apply to the editor.
+
+You can restyle the editor's chrome with CSS custom properties. `editor.css` sets these on `.scribblesvg-editor`:
+
+| Property | Default | Used for |
+| --- | --- | --- |
+| `--scribblesvg-bg` | `#fff` | Canvas, toolbar, zoom card and shortcuts panel background |
+| `--scribblesvg-fg` | `#0a0a0a` | Text, icons, and hovered buttons |
+| `--scribblesvg-border` | `#e5e5e5` | Borders and the zoom slider track |
+| `--scribblesvg-muted` | `#737373` | Idle toolbar buttons and secondary text |
+| `--scribblesvg-muted-bg` | `#f5f5f5` | Hovered buttons and key caps |
+| `--scribblesvg-accent` | `#171717` | The active tool, the zoom slider and the focus ring |
+| `--scribblesvg-accent-fg` | `#fafafa` | Icons on the active tool |
+
+Selection outlines, resize handles, the box selection, connection points and the text caret use `--color-primary`, falling back to `#3b82f6`. Connection points are filled with `--color-background`, falling back to `#fff`. If your app already defines these properties, the editor picks them up.
+
+Set your values on a selector more specific than `.scribblesvg-editor`: a wrapper, as below, or `.scribblesvg-editor.your-class` when you pass `className`.
+
+```css
+.diagram-editor-panel .scribblesvg-editor {
+  --scribblesvg-accent: #4338ca;
+  --scribblesvg-accent-fg: #fff;
+  --color-primary: #4338ca;
+}
+```
+
+The editor's other classes, such as `scribblesvg-editor__header` and `scribblesvg-editor__toolbar`, can be targeted the same way for borders, padding and backgrounds.
+
+<Cards>
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" description="Choose concrete colors for exported files" />
+  <Card title="Icons" href="/docs/guides/icons" description="Icon artwork that follows the text color" />
+  <Card title="DiagramRenderer" href="/docs/reference/diagram-renderer" description="Every renderer prop" />
+</Cards>

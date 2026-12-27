@@ -1,0 +1,136 @@
+---
+title: Core API
+description: Every export of @scribblesvg/core
+---
+
+This page lists every export of `@scribblesvg/core`, the data model, validation, geometry and rendering without React.
+
+Use it on its own when you don't need React, for example to validate saved JSON on a server or to build SVG paths somewhere else. For the React components, see [Editor and renderer](/docs/concepts/editor-and-renderer).
+
+## Install
+
+```bash
+pnpm add @scribblesvg/core
+```
+
+The package is MIT licensed. Its only runtime dependency is Rough.js.
+
+## Example
+
+This builds a one-box document, then checks a JSON round trip of it.
+
+```ts
+import {
+  EMPTY_DOCUMENT,
+  generateSeed,
+  parseDiagramDocument,
+  type DiagramDocument,
+  type RectangleElement,
+} from "@scribblesvg/core";
+
+const checkout: RectangleElement = {
+  id: crypto.randomUUID(),
+  type: "rectangle",
+  seed: generateSeed(),
+  x: 40,
+  y: 40,
+  width: 160,
+  height: 80,
+  text: "Checkout",
+};
+
+const document: DiagramDocument = {
+  ...EMPTY_DOCUMENT,
+  elements: [checkout],
+};
+
+const loaded = parseDiagramDocument(JSON.parse(JSON.stringify(document)));
+```
+
+## Document types
+
+The fields of each type are listed in [Document format](/docs/reference/document-format).
+
+| Export | Description |
+| --- | --- |
+| `DiagramDocument` | The whole document: `version`, `viewport` and `elements`. |
+| `Viewport` | Pan and zoom: `{ x, y, zoom }`. |
+| `DiagramElement` | Union of every element type. |
+| `ElementType` | The `type` strings: `"rectangle"`, `"circle"`, `"cylinder"`, `"diamond"`, `"icon"`, `"image"`, `"text"`, `"arrow"`, `"line"` and `"freedraw"`. |
+| `BaseElement` | Fields on every element: `id`, `type`, `seed` and optional `groupId`. |
+| `RectangleElement` | A `rectangle`. |
+| `CircleElement` | A `circle`. |
+| `CylinderElement` | A `cylinder`. |
+| `DiamondElement` | A `diamond`. |
+| `IconElement` | An `icon`. |
+| `ImageElement` | An `image`. |
+| `TextElement` | A standalone `text`. |
+| `ArrowElement` | An `arrow`. |
+| `LineElement` | A `line`. |
+| `FreedrawElement` | A `freedraw` pencil stroke. |
+| `ConnectorElement` | `ArrowElement \| LineElement`. |
+| `BindableElement` | Every element a connector can attach to: all but connectors and `freedraw`. |
+| `LabeledShapeElement` | Shapes that can carry a label: rectangle, circle, cylinder, diamond and icon. |
+
+## Type guards
+
+| Export | Signature | Description |
+| --- | --- | --- |
+| `isConnector` | `(el: DiagramElement) => el is ConnectorElement` | True for arrows and lines. |
+| `isBindable` | `(el: DiagramElement) => el is BindableElement` | True for elements a connector can attach to. False for connectors and `freedraw`. |
+| `isLabeledShape` | `(el: DiagramElement) => el is LabeledShapeElement` | True for shapes that can carry a label. False for text, images, connectors and `freedraw`. |
+
+## Validation
+
+The rules are listed in [What validation checks](/docs/reference/document-format#what-validation-checks).
+
+| Export | Signature | Description |
+| --- | --- | --- |
+| `parseDiagramDocument` | `(data: unknown) => DiagramDocument` | Returns `data` as a document, or throws an `Error` if it is invalid. |
+| `isDiagramDocument` | `(data: unknown) => data is DiagramDocument` | True if `data` is a valid document. |
+| `isDiagramElement` | `(value: unknown) => value is DiagramElement` | True if `value` is a valid element. |
+
+## Geometry
+
+| Export | Signature | Description |
+| --- | --- | --- |
+| `Bounds` | type | `{ x, y, width, height }`, an axis-aligned box. |
+| `ConnectionPoint` | type | `{ x, y }`, a point a connector can snap to. |
+| `getElementBounds` | `(el: DiagramElement) => Bounds` | Bounding box of one element. |
+| `getContentBounds` | `(elements: DiagramElement[]) => Bounds \| null` | Box around all elements, or `null` for an empty array. |
+| `getElementCenter` | `(el: DiagramElement) => { x, y }` | Centre of an element. |
+| `getDiamondVertices` | `(bounds: Bounds) => [Point, Point, Point, Point]` | Top, right, bottom and left corners of a diamond in `bounds`. |
+| `getElementConnectionPoints` | `(element: DiagramElement) => ConnectionPoint[]` | Points a connector snaps to on an element. Empty for connectors and `freedraw`. |
+| `getAnchorPoint` | `(element: BindableElement, from: { x, y }) => { x, y }` | Where a line from `from` to the element's centre crosses its outline. |
+| `constrainToStraightAngle` | `(start: Point, end: Point) => Point` | Moves `end` so the segment runs at a multiple of 22.5°, keeping its length. |
+| `measureTextSize` | `(text: string, fontSize: number) => { width, height }` | Estimated size of standalone text, without measuring real glyphs. |
+| `TEXT_LINE_HEIGHT` | `1.2` | Line height as a multiple of font size. |
+| `TEXT_CHAR_WIDTH` | `0.6` | Average glyph width as a multiple of font size, used by `measureTextSize`. |
+| `scaleFontSizeForResize` | `(baseFontSize, newBounds, startBounds, minFontSize = 8) => number` | Scales a font size with a resized box, using the geometric mean of the width and height scales. Never goes below `minFontSize`. |
+
+`Point` is `{ x: number; y: number }`.
+
+## Rendering
+
+| Export | Signature | Description |
+| --- | --- | --- |
+| `getElementRoughPaths` | `(element: DiagramElement) => RoughPathData[]` | SVG path data for the hand-drawn look of shapes, connectors and strokes. Returns `[]` for text, icons and images, which you draw yourself. |
+| `RoughPathData` | type | `{ d, stroke, strokeWidth, fill, freehand? }`. Draw a `freehand` path with round caps and joins, and never fill it. |
+
+The path data has no DOM dependency, so it works in server rendering.
+
+## Seeds and constants
+
+| Export | Value or signature | Description |
+| --- | --- | --- |
+| `generateSeed` | `() => number` | A random seed: a whole number from 1 to 2,147,483,647, never 0. |
+| `EMPTY_DOCUMENT` | `{ version: 1, viewport: DEFAULT_VIEWPORT, elements: [] }` | A document with nothing in it. |
+| `DEFAULT_VIEWPORT` | `{ x: 0, y: 0, zoom: 1 }` | The viewport of a new document. |
+| `DEFAULT_SHAPE_LABEL_FONT_SIZE` | `14` | Label size when a shape has no `fontSize`. |
+| `DEFAULT_TEXT_FONT_SIZE` | `16` | Size when a text element has no `fontSize`. |
+
+<Cards>
+  <Card title="Document format" href="/docs/reference/document-format" />
+  <Card title="Building your own editor UI" href="/docs/reference/custom-editor-ui" />
+  <Card title="Seeds" href="/docs/concepts/seeds" />
+</Cards>

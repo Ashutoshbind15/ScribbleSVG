@@ -1,0 +1,112 @@
+---
+title: The document
+description: What a DiagramDocument holds and how to validate one from outside your code
+---
+
+A whole diagram is one plain JSON object, a `DiagramDocument`, and this page explains what it holds and how to check one you didn't create.
+
+## The shape
+
+```ts
+type DiagramDocument = {
+  version: 1;
+  viewport: { x: number; y: number; zoom: number };
+  elements: DiagramElement[];
+};
+```
+
+The editor produces one of these on every change, and the renderer draws one. You store it, send it and load it as JSON. There are no class instances or functions inside, so `JSON.stringify` and `JSON.parse` round-trip it exactly.
+
+## version
+
+`version` is the version of the document format, not of the packages. It is `1` today, and validation rejects any other value.
+
+## viewport
+
+`viewport` records where the editor was looking:
+
+- `x` and `y` are the canvas point at the center of the editor.
+- `zoom` is the scale, where `1` is 100%.
+
+The editor saves pan and zoom into the document, so a saved diagram reopens where it was left. With the `fitOnLoad` prop, the editor frames the content on mount instead. The renderer ignores the viewport and always frames every element.
+
+## elements
+
+`elements` lists everything on the diagram: shapes, connectors, text, icons, images and freehand strokes. They draw in array order, so later elements appear on top. [Elements](/docs/concepts/elements) explains the types.
+
+## Start from EMPTY_DOCUMENT
+
+`EMPTY_DOCUMENT` is a document with no elements, the viewport at the origin and zoom 1. Spread it to build a new document rather than changing it, since every import shares the same object:
+
+```ts
+import { EMPTY_DOCUMENT, generateSeed, type DiagramDocument } from "@scribblesvg/core";
+
+const supportFlow: DiagramDocument = {
+  ...EMPTY_DOCUMENT,
+  elements: [
+    {
+      id: crypto.randomUUID(),
+      type: "rectangle",
+      seed: generateSeed(),
+      x: 0,
+      y: 0,
+      width: 180,
+      height: 72,
+      text: "Support inbox",
+    },
+  ],
+};
+```
+
+## Validate anything from outside
+
+A document that comes from storage, a request body or a file upload is untrusted input. Check it with core before you pass it to the editor or renderer.
+
+`parseDiagramDocument` returns the value typed as a `DiagramDocument`, or throws:
+
+```ts
+import { parseDiagramDocument } from "@scribblesvg/core";
+
+export function readDiagram(body: string) {
+  return parseDiagramDocument(JSON.parse(body));
+}
+```
+
+When the value isn't a valid document, it throws an `Error` with the message `Invalid DiagramDocument`. The error doesn't say which field failed. `JSON.parse` throws its own `SyntaxError` on text that isn't JSON, so catch both where you read the data.
+
+`isDiagramDocument` runs the same check and returns a boolean, which suits a request handler:
+
+```ts
+import { isDiagramDocument } from "@scribblesvg/core";
+
+export async function saveDiagram(request: Request) {
+  const payload: unknown = await request.json();
+  if (!isDiagramDocument(payload)) {
+    return new Response("Not a valid diagram", { status: 400 });
+  }
+  // payload is a DiagramDocument here
+  return new Response(null, { status: 204 });
+}
+```
+
+## What validation checks
+
+Both functions accept a document only if all of these hold:
+
+- `version` is `1`.
+- The viewport's `x`, `y` and `zoom` are finite numbers.
+- Every element has a known `type`, a string `id`, a numeric `seed`, and the fields its type needs, with the right types.
+- Numbers are finite: `NaN` and `Infinity` are rejected.
+- Optional fields are either left out or have the right type. `null` is not accepted in place of a missing field.
+- An image's `src` is an `http:` or `https:` URL, a relative path on the same host, or a `data:image/...` URI. Its width, height and natural size are positive.
+
+One bad element rejects the whole document. Validation checks structure, not meaning: duplicate ids, or a binding to an id that isn't in the document, still pass.
+
+`parseDiagramDocument` returns the same object it was given, not a copy, and keeps any extra fields on it. `isDiagramElement` checks a single element the same way.
+
+<Cards>
+  <Card title="Elements" href="/docs/concepts/elements" description="The element types and how they relate" />
+  <Card title="Seeds" href="/docs/concepts/seeds" description="Why every element carries a seed" />
+  <Card title="Save and load" href="/docs/guides/save-and-load" description="Keep a diagram in sync with your backend" />
+  <Card title="Document format" href="/docs/reference/document-format" description="Every field of every element type" />
+</Cards>

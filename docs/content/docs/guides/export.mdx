@@ -1,0 +1,180 @@
+---
+title: Export to SVG and PNG
+description: Download a diagram as an SVG or PNG file, or render it on a server
+---
+
+This guide turns a diagram into a standalone SVG file, a PNG image, or SVG markup rendered on your server.
+
+## Render the SVG markup
+
+Every export starts from `DiagramRenderer`, rendered to a string with `renderToStaticMarkup` from `react-dom/server`. This function returns the markup of a standalone SVG file and its size in pixels. Put it in its own module, such as `export-diagram.ts`, with the functions further down this page.
+
+```ts
+import { createElement } from "react";
+import type { DiagramDocument } from "@scribblesvg/core";
+import { DiagramRenderer } from "@scribblesvg/react-utils/renderer";
+import type { DiagramIcon } from "@scribblesvg/react-utils/icons";
+
+export async function renderDiagramSvg(diagram: DiagramDocument, icons: DiagramIcon[] = []) {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const markup = renderToStaticMarkup(
+    createElement(DiagramRenderer, {
+      document: diagram,
+      icons,
+      forExport: true,
+      colorPreset: "light",
+      style: {
+        display: undefined,
+        height: undefined,
+        maxWidth: undefined,
+        aspectRatio: undefined,
+        color: "#1a1a1a",
+      },
+    }),
+  );
+
+  const [, , width, height] = /viewBox="([^"]+)"/.exec(markup)![1].split(" ").map(Number);
+  const svg = markup
+    .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
+    .replace('width="100%"', `width="${width}" height="${height}"`);
+  return { svg, width, height };
+}
+```
+
+Each option has a reason:
+
+- `react-dom/server` is loaded with `import()` the first time you export, so it stays out of your main bundle. Next.js also refuses a static import of it in App Router code.
+- `forExport` draws images straight away. Without it, each image starts hidden behind a "Loading image" placeholder until the browser loads it, and a string render never gets that far.
+- `colorPreset: "light"` and a `color` in `style` give concrete colors. A file has no surrounding page, so `currentColor` would fall back to black, whatever your theme.
+- The `style` values set to `undefined` remove the renderer's responsive sizing, which only makes sense inside a page. The two `replace` calls add the SVG namespace a standalone file needs, and a fixed `width` and `height` from the `viewBox`.
+
+The `viewBox` frames all elements with 24 pixels of padding. The background is transparent.
+
+## Download an SVG file
+
+Wrap the markup in a `Blob` and download it through a temporary link.
+
+```ts
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadSvg(diagram: DiagramDocument, icons: DiagramIcon[] = []) {
+  const { svg } = await renderDiagramSvg(diagram, icons);
+  const file = `<?xml version="1.0" encoding="UTF-8"?>\n${svg}\n`;
+  downloadBlob(new Blob([file], { type: "image/svg+xml" }), "order-flow.svg");
+}
+```
+
+Call it from a button next to the editor, with the document from `onChange` and your icon catalog (here `serviceIcons` from [Icons](/docs/guides/icons)).
+
+```tsx
+<button type="button" onClick={() => downloadSvg(document, serviceIcons)}>
+  Export SVG
+</button>
+```
+
+## Download a PNG
+
+To make a PNG, load the SVG into an image, draw it on a canvas, and save the canvas. `scale` sets the pixel density: 2 gives a sharp image on high-density screens.
+
+```ts
+export async function downloadPng(
+  diagram: DiagramDocument,
+  icons: DiagramIcon[] = [],
+  scale = 2,
+) {
+  const { svg, width, height } = await renderDiagramSvg(diagram, icons);
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is not available");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!png) throw new Error("PNG export failed");
+    downloadBlob(png, "order-flow.png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+```
+
+The white fill gives the PNG a background. Leave it out for a transparent one.
+
+## Images in exports
+
+An SVG loaded as an image, as in the PNG export, never loads anything outside itself. Image elements with an `http:` URL or a path draw nothing there; only `data:` URIs show. The same happens wherever someone else embeds your SVG file with an `<img>` tag.
+
+So before a PNG export, replace each image source with a `data:` URI. Images from another origin must allow it with CORS headers.
+
+```ts
+async function toDataUrl(src: string): Promise<string> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`Could not load image ${src}`);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function inlineImages(diagram: DiagramDocument): Promise<DiagramDocument> {
+  const elements = await Promise.all(
+    diagram.elements.map(async (element) =>
+      element.type === "image" && !element.src.startsWith("data:")
+        ? { ...element, src: await toDataUrl(element.src) }
+        : element,
+    ),
+  );
+  return { ...diagram, elements };
+}
+```
+
+```ts
+await downloadPng(await inlineImages(document), serviceIcons);
+```
+
+Use the inlined copy only for the export, and keep saving the original. Images you store as `data:` URIs from the start (see [Images](/docs/guides/images#or-store-the-image-in-the-document)) need no extra step.
+
+## Render on a server
+
+`DiagramRenderer` uses no browser APIs, so `renderDiagramSvg` runs unchanged in Node. Use it to serve diagrams as SVG files, for example in emails or link previews. This Next.js route handler imports `renderDiagramSvg` from your export module and the icon catalog from [Icons](/docs/guides/icons), and assumes your own `readDiagram(id)` function that returns the stored JSON.
+
+```ts
+import { parseDiagramDocument } from "@scribblesvg/core";
+import { readDiagram } from "@/lib/diagrams";
+import { serviceIcons } from "@/lib/icons";
+import { renderDiagramSvg } from "@/lib/export-diagram";
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const diagram = parseDiagramDocument(await readDiagram(id));
+  const { svg } = await renderDiagramSvg(diagram, serviceIcons);
+  return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
+}
+```
+
+A server render gives SVG only. To make PNG on a server, pass that SVG to an image library of your choice.
+
+<Cards>
+  <Card title="Next.js and server rendering" href="/docs/guides/nextjs" description="Use the editor and renderer in the App Router" />
+  <Card title="Colors and themes" href="/docs/guides/colors-and-themes" description="Presets and color overrides" />
+  <Card title="DiagramRenderer" href="/docs/reference/diagram-renderer" description="Every renderer prop" />
+</Cards>

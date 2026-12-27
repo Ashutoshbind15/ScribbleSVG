@@ -1,0 +1,210 @@
+---
+title: Document format
+description: Every field of DiagramDocument and its elements, and what validation checks
+---
+
+This page lists every field of a `DiagramDocument` and of each element type, and the rules that `parseDiagramDocument` enforces.
+
+[The document](/docs/concepts/document) and [Elements](/docs/concepts/elements) explain what the fields are for.
+
+## Example
+
+This document holds a checkout step, an orders database and an arrow between them.
+
+```json
+{
+  "version": 1,
+  "viewport": { "x": 200, "y": 80, "zoom": 1 },
+  "elements": [
+    {
+      "id": "checkout",
+      "type": "rectangle",
+      "seed": 1840276213,
+      "x": 40,
+      "y": 40,
+      "width": 160,
+      "height": 80,
+      "text": "Checkout"
+    },
+    {
+      "id": "orders-db",
+      "type": "cylinder",
+      "seed": 922337204,
+      "x": 280,
+      "y": 30,
+      "width": 120,
+      "height": 100,
+      "text": "Orders DB"
+    },
+    {
+      "id": "checkout-to-orders",
+      "type": "arrow",
+      "seed": 410938577,
+      "startX": 200,
+      "startY": 80,
+      "endX": 280,
+      "endY": 80,
+      "startBinding": "checkout",
+      "endBinding": "orders-db"
+    }
+  ]
+}
+```
+
+## DiagramDocument
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `1` | yes | Format version. Must be the number `1`. |
+| `viewport` | `Viewport` | yes | The editor's pan and zoom. |
+| `elements` | `DiagramElement[]` | yes | Every element, drawn in array order, so later elements are on top. |
+
+## Viewport
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | `number` | yes | Canvas x coordinate at the centre of the editor. |
+| `y` | `number` | yes | Canvas y coordinate at the centre of the editor. |
+| `zoom` | `number` | yes | Zoom factor. `1` is 100%. |
+
+`DiagramCanvas` uses the viewport when it opens a document. `DiagramRenderer` ignores it and frames all elements instead.
+
+## Fields on every element
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | Unique id. The editor uses UUIDs. |
+| `type` | `ElementType` | yes | One of the ten types below. |
+| `seed` | `number` | yes | Fixes the hand-drawn look, so the element renders the same everywhere. Use `generateSeed()`. |
+| `groupId` | `string` | no | Elements that share a `groupId` are a group. A `groupId` held by one element has no effect. |
+
+All coordinates are canvas coordinates.
+
+## Shapes
+
+`rectangle`, `cylinder` and `diamond` share these fields. A diamond is drawn inside its box, touching the middle of each side.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | `number` | yes | Left edge. |
+| `y` | `number` | yes | Top edge. |
+| `width` | `number` | yes | Width. |
+| `height` | `number` | yes | Height. |
+| `text` | `string` | no | Label, centred in the shape. `\n` starts a new line. |
+| `fontSize` | `number` | no | Label size. Default `14`. |
+
+## circle
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cx` | `number` | yes | Centre x. |
+| `cy` | `number` | yes | Centre y. |
+| `radius` | `number` | yes | Radius. |
+| `text` | `string` | no | Label, centred in the circle. |
+| `fontSize` | `number` | no | Label size. Default `14`. |
+
+## icon
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `iconId` | `string` | yes | Key looked up in the `icons` catalog you pass to the components. |
+| `x` | `number` | yes | Left edge. |
+| `y` | `number` | yes | Top edge. |
+| `width` | `number` | yes | Width. |
+| `height` | `number` | yes | Height. |
+| `text` | `string` | no | Label, centred on the icon. |
+| `fontSize` | `number` | no | Label size. Default `14`. |
+
+The document stores only `iconId`, never SVG markup.
+
+## image
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `src` | `string` | yes | Image URL, path or `data:` URI. See [image sources](#image-sources). |
+| `x` | `number` | yes | Left edge. |
+| `y` | `number` | yes | Top edge. |
+| `width` | `number` | yes | Width. Must be greater than 0. |
+| `height` | `number` | yes | Height. Must be greater than 0. |
+| `naturalWidth` | `number` | yes | The image's own width in pixels. Must be greater than 0. |
+| `naturalHeight` | `number` | yes | The image's own height in pixels. Must be greater than 0. |
+| `alt` | `string` | no | Text alternative for screen readers. |
+
+## text
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | `number` | yes | Left edge. |
+| `y` | `number` | yes | Top edge. |
+| `text` | `string` | yes | The text. `\n` starts a new line. |
+| `fontSize` | `number` | no | Default `16`. |
+| `width` | `number` | no | Box width, set by the editor from the real glyph size. |
+| `height` | `number` | no | Box height, set the same way. |
+
+When `width` and `height` are set, they are used as the selection and hit box. When they are left out, core estimates the size with `measureTextSize`.
+
+## arrow and line
+
+An `arrow` has an arrowhead at its end. A `line` has none.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `startX` | `number` | yes | Start point x. |
+| `startY` | `number` | yes | Start point y. |
+| `endX` | `number` | yes | End point x. |
+| `endY` | `number` | yes | End point y. |
+| `startBinding` | `string` | no | `id` of the element the start is attached to. Leave it out for a free end. |
+| `endBinding` | `string` | no | `id` of the element the end is attached to. |
+
+Connectors can bind to any element except other connectors and `freedraw` strokes.
+
+## freedraw
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `points` | `[number, number][]` | yes | The stroke's `[x, y]` points. At least one; a single point draws a dot. |
+
+## What validation checks
+
+`parseDiagramDocument` returns the document or throws an `Error`. `isDiagramDocument` returns `true` or `false` with the same rules. `isDiagramElement` checks one element.
+
+- `version` is exactly `1`, and `viewport` and `elements` are present.
+- Every element has a known `type`, a string `id`, a number `seed`, and every required field for its type with the right type.
+- Optional fields, when present, have the right type. `groupId`, `text`, `alt` and the bindings are strings, and `fontSize` and a text element's `width` and `height` are numbers.
+- Every number is finite. `NaN` and `Infinity` are rejected.
+- Image `width`, `height`, `naturalWidth` and `naturalHeight` are greater than 0. Other sizes only need to be finite numbers.
+- `points` holds at least one point, and each point is an array of exactly two numbers.
+- `src` follows the image source rules below.
+- One invalid element makes the whole document invalid.
+
+Validation does not check:
+
+- that ids are unique
+- that a binding or `groupId` points at anything
+- fields it doesn't know about, which are kept as they are
+- that `seed` is not `0`. A seed of `0` draws differently on every render, so create seeds with `generateSeed()`, which never returns 0. See [Seeds](/docs/concepts/seeds).
+
+`DiagramCanvas` and `DiagramRenderer` don't validate the document you pass in. Validate documents from storage or users with `parseDiagramDocument` first. The editor does validate pasted elements and inserted images itself.
+
+### Image sources
+
+`src` is rendered as it is, so only three forms are accepted:
+
+- absolute `http:` or `https:` URLs
+- relative or root-relative paths, such as `photo.png`, `../photo.png` or `/uploads/photo.png`
+- `data:image/<subtype>` URIs, such as `data:image/png;base64,...`
+
+Everything else is rejected:
+
+- other schemes, such as `javascript:`, `blob:` or `file:`
+- paths that would leave the page's host, such as `//cdn.example.com/a.png` or `\\server\a.png`
+- an empty `src`
+- a `src` with leading or trailing spaces, or with any control character such as a tab or newline
+
+Schemes are matched without regard to case.
+
+<Cards>
+  <Card title="Core API" href="/docs/reference/core-api" />
+  <Card title="Save and load" href="/docs/guides/save-and-load" />
+  <Card title="Images" href="/docs/guides/images" />
+</Cards>

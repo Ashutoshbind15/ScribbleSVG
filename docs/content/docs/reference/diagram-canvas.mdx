@@ -1,0 +1,93 @@
+---
+title: DiagramCanvas
+description: Every prop of the interactive editor component
+---
+
+This page lists every prop of `DiagramCanvas`, the interactive editor from `@scribblesvg/react-utils/editor`.
+
+## Import
+
+Import the editor styles once in your app, then the component.
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+```
+
+The editor fills its container's height, so give the container a bounded height. [Fit the editor in your layout](/docs/guides/layout) shows how.
+
+## Example
+
+This editor starts empty, offers a server icon in its toolbar, and keeps the latest document in state.
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { useState } from "react";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import type { DiagramIcon } from "@scribblesvg/react-utils/icons";
+import { EMPTY_DOCUMENT, type DiagramDocument } from "@scribblesvg/core";
+
+const icons: DiagramIcon[] = [
+  {
+    iconId: "server",
+    label: "Server",
+    svg: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" /></svg>`,
+  },
+];
+
+export function ServiceMapEditor() {
+  const [document, setDocument] = useState<DiagramDocument>(EMPTY_DOCUMENT);
+
+  return (
+    <div className="diagram-editor-panel">
+      <DiagramCanvas
+        initialDocument={document}
+        onChange={setDocument}
+        icons={icons}
+      />
+    </div>
+  );
+}
+```
+
+## Props
+
+Every prop is optional.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `initialDocument` | `DiagramDocument` | `EMPTY_DOCUMENT` | The document shown on mount. It is read once; later values are ignored. |
+| `onChange` | `(document: DiagramDocument) => void` | none | Called once on mount with the initial document, then on every change to the elements or the viewport. |
+| `icons` | `DiagramIcon[]` | none | Icon catalog. Each valid entry becomes a toolbar tool, and `icon` elements find their artwork here by `iconId`. |
+| `onRequestImage` | `() => Promise<{ src: string; alt?: string } \| null>` | none | Shows an Image button in the toolbar. Resolve with the image to insert, or `null` to cancel. |
+| `className` | `string` | none | Class added to the editor's root element, for example to set its height. |
+| `autoFocus` | `boolean` | `false` | Focuses the canvas on mount, so keyboard shortcuts work before the first click. |
+| `fitOnLoad` | `boolean` | `false` | Frames the initial document's content on mount, never zooming in past 100%. When off, the viewport saved in the document is kept. |
+
+### initialDocument
+
+The editor keeps its own copy of the document. To show a different document, mount a new editor, for example by changing its React `key`.
+
+### onChange
+
+`onChange` fires when the document changes, not when you pass a new function. An inline arrow that updates parent state is safe and does not cause extra calls.
+
+Selection changes are not document changes, so they don't call `onChange`. The viewport (pan and zoom) is saved in the document, so panning and zooming do.
+
+### icons
+
+An entry is skipped when its `iconId` or `svg` is empty, or when its `iconId` repeats an earlier entry. The editor then shows a "Skipped invalid icons" notice in the bottom left of the canvas. Treat `svg` as trusted markup from your app. See [Icons](/docs/guides/icons).
+
+### onRequestImage
+
+The editor loads the returned `src` to measure the image's natural size. It places the image in the middle of the viewport, scaled down if needed to fit half the visible area, and selects it. The `src` is stored in the document as it is. Nothing is inserted if the promise rejects or resolves to `null`, or if the image fails to load, has no natural size (such as an SVG without `width` and `height`), or fails validation. Report your own errors to the user. See [Images](/docs/guides/images) for the accepted sources.
+
+### autoFocus
+
+Shortcuts only reach the editor while focus is inside it. Use `autoFocus` when the editor is the main thing on the page. Leave it off when the editor sits among other content, since it takes focus from the rest of the page. See [Keyboard and focus](/docs/reference/editor-interactions#keyboard-and-focus).
+
+<Cards>
+  <Card title="Editor interactions" href="/docs/reference/editor-interactions" />
+  <Card title="Keyboard shortcuts" href="/docs/reference/keyboard-shortcuts" />
+  <Card title="DiagramRenderer" href="/docs/reference/diagram-renderer" />
+</Cards>

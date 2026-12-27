@@ -1,0 +1,138 @@
+---
+title: Images
+description: Let people upload images into a diagram
+---
+
+This guide adds an Image button to the editor that uploads a file to your API and places it on the canvas.
+
+## Add the Image button
+
+Pass `onRequestImage` to `DiagramCanvas` and the toolbar shows an Image button. When someone presses it, the editor calls your function. Return a promise that resolves to `{ src, alt? }`, or to `null` to cancel.
+
+```tsx
+<DiagramCanvas
+  onChange={save}
+  onRequestImage={async () => ({
+    src: "https://cdn.example.com/diagrams/warehouse-floor.png",
+    alt: "Warehouse floor plan",
+  })}
+/>
+```
+
+The editor loads the image to measure its natural size, then places it in the middle of the view and selects it. A large image is scaled down to fit half of the visible canvas, keeping its aspect ratio. A small one keeps its natural size.
+
+## Upload a file to your API
+
+A real flow picks a file, uploads it, and returns the URL your API gives back. This picker opens the browser's file dialog and resolves with the chosen file, or `null` if the dialog is closed.
+
+```ts
+function pickImageFile(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg,image/webp,image/gif";
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? null));
+    input.addEventListener("cancel", () => resolve(null));
+    input.click();
+  });
+}
+```
+
+The upload posts the file to your API, which stores it and answers with its public URL.
+
+```ts
+async function uploadImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch("/api/uploads", { method: "POST", body });
+  if (!response.ok) throw new Error(`Upload failed: ${response.status}`);
+  const { url } = (await response.json()) as { url: string };
+  return url;
+}
+```
+
+Put them together in `onRequestImage`. If the promise rejects, the editor inserts nothing and shows no message, so catch errors and report them yourself.
+
+```tsx
+import "@scribblesvg/react-utils/editor.css";
+import { useState } from "react";
+import { DiagramCanvas } from "@scribblesvg/react-utils/editor";
+import type { DiagramDocument } from "@scribblesvg/core";
+
+export function FloorPlanEditor({ onChange }: { onChange: (document: DiagramDocument) => void }) {
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const requestImage = async () => {
+    setUploadError(null);
+    const file = await pickImageFile();
+    if (!file) return null;
+    try {
+      return { src: await uploadImage(file) };
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Upload failed");
+      return null;
+    }
+  };
+
+  return (
+    <>
+      {uploadError && <p role="alert">{uploadError}</p>}
+      <div style={{ height: 600 }}>
+        <DiagramCanvas onChange={onChange} onRequestImage={requestImage} />
+      </div>
+    </>
+  );
+}
+```
+
+Add `alt` to the result when you collect a description. It is stored with the image and read out by screen readers in the renderer.
+
+## Or store the image in the document
+
+If you have no upload API, read the file as a `data:` URI. The image then lives inside the document itself.
+
+```ts
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+const requestImage = async () => {
+  const file = await pickImageFile();
+  return file ? { src: await readAsDataUrl(file) } : null;
+};
+```
+
+A `data:` URI makes the document self-contained, which also helps when you [export to PNG](/docs/guides/export#images-in-exports). The cost is size: the image's bytes, plus about a third, are stored and saved with every change. Prefer uploads for photos and large screenshots.
+
+## Which sources are accepted
+
+The `src` you return is stored in the document as it is, and every app that shows the diagram loads it. So only these forms are accepted:
+
+- absolute `http:` or `https:` URLs
+- relative or root-relative paths (`photo.png`, `/uploads/photo.png`)
+- inline `data:image/...` URIs
+
+Anything else, such as a `blob:` URL from `URL.createObjectURL` or a `javascript:` URL, is ignored and nothing is inserted. A `blob:` URL only works in the tab that created it, so it would break on the next load. For a local file, upload it and return its URL, or read it as a `data:` URI.
+
+Sources containing tabs, newlines or leading or trailing spaces are also rejected, because browsers strip those characters and would load a different URL than the one checked. Remove line breaks from base64 data first. A path starting with `//` is rejected too, since it points at another host.
+
+The same rules apply when you load a document: `parseDiagramDocument` rejects a document with an image source the editor would refuse.
+
+## Limits
+
+- A relative path is resolved against the page that shows the diagram. If diagrams appear on more than one site, return absolute URLs.
+- The editor needs the image's natural size. An image that fails to load, or an SVG file without `width` and `height`, is not inserted.
+- While an image loads, the editor and renderer show a dashed "Loading image" box, and "Image unavailable" if it fails.
+
+Dragging an image's corner keeps its aspect ratio, Shift stretches it freely, and an edge handle stretches one side. See [Resizing images](/docs/reference/editor-interactions#resizing-images).
+
+<Cards>
+  <Card title="Export to SVG and PNG" href="/docs/guides/export" description="Export diagrams that include images" />
+  <Card title="Icons" href="/docs/guides/icons" description="Add your own icon set to the toolbar" />
+  <Card title="DiagramCanvas" href="/docs/reference/diagram-canvas" description="Every editor prop" />
+</Cards>

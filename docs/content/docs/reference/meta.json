@@ -1,0 +1,12 @@
+{
+  "title": "Reference",
+  "pages": [
+    "diagram-canvas",
+    "diagram-renderer",
+    "editor-interactions",
+    "keyboard-shortcuts",
+    "document-format",
+    "core-api",
+    "custom-editor-ui"
+  ]
+}

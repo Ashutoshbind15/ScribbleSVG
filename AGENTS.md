@@ -42,6 +42,27 @@ pannable canvas.
 - Comments are for public API contracts and browser quirks. Don't narrate what
   the code already says.
 
+## Writing docs
+
+The docs site is for people building with the packages.
+
+- Order: Introduction, Getting started, Concepts, Guides, Reference, then
+  Upgrading and Changelog. Concepts explain the model, a guide does one task
+  end to end, and Reference lists every prop, key and export.
+- One idea per page. Open with one sentence that says what the page is for,
+  put each code sample right after the sentence it shows, and end with links
+  to the next pages.
+- Every snippet runs as written against the current packages. Getting started
+  works when followed literally in a new Vite and React app.
+- Lead with the common case. Limits and edge cases come after it, never in a
+  page's opening paragraph.
+- Plain words and short sentences. No em or en dashes.
+- Examples use realistic content, such as a service diagram or an order flow.
+  Don't name other products or libraries, or private projects and trackers.
+- APIs for building your own editor UI are documented only on "Building your
+  own editor UI", away from the main path.
+- The changelog tells package users what changed for them and what to do.
+
 ## Running and checking
 
 - `pnpm install`, then `pnpm build:packages` once: some tests load the
