@@ -15,6 +15,8 @@ Package versions in this monorepo (see each package’s `package.json` for the s
 
 Fixes:
 
+- Images in a server-rendered page, such as a Next.js App Router page, no longer stay on "Loading image" in the editor or the renderer. An image that finished loading before hydration now appears, and one that failed shows "Image unavailable".
+- `DiagramRenderer` works in a React Server Component when the diagram has images, without `forExport`. Only the image artwork becomes a client component; the rest of the renderer stays server-rendered. You no longer need `forExport` on server pages just for images.
 - The built packages now load in plain Node ESM, not only through bundlers: every relative import in `dist` carries its `.js` extension.
 - `generateSeed()` never returns 0. Rough.js treats a seed of 0 as unseeded, so an element that drew it would have looked different on every render. Seeds are now integers from 1 to 2³¹ − 1.
 - `DiagramCanvas` no longer calls `onChange` again when it gets a new `onChange` function. An inline `onChange` that updates parent state used to fire on every parent render, and could loop. It still fires once on mount with the initial document, then on every document change.
